@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 const PORTAL_HOST = 'portal.nextupreef.com';
-const PORTAL_PATHS = ['/dashboard', '/log', '/my-reef', '/analytics', '/control', '/settings', '/admin', '/login', '/upgrade'];
+const PORTAL_PATHS = ['/dashboard', '/log', '/my-reef', '/analytics', '/control', '/dosing', '/settings', '/admin', '/login', '/upgrade'];
 
 function isLocalHost(host: string) {
   return host.includes('localhost') || host.startsWith('127.');

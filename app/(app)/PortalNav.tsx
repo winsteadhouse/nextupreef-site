@@ -7,7 +7,8 @@ const ITEMS = [
   { href: '/log', label: 'Log' },
   { href: '/my-reef', label: 'My Reef' },
   { href: '/my-reef/par-map', label: 'PAR Map' },
-  { href: '/control', label: 'Control' },
+  { href: '/dosing', label: 'Dosing' },
+  { href: '/control', label: 'Control & Integrations' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/settings', label: 'Settings' },
 ];
