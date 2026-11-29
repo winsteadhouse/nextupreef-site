@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getActiveTank } from '@/lib/active-tank';
+import { resolveTargets } from '@/lib/reef';
 
 const DEG = String.fromCharCode(176);
 const pan = { background: 'var(--panel)', border: '1px solid var(--hair)', borderRadius: 'var(--r)', padding: '15px 17px' } as const;
@@ -98,8 +99,11 @@ export default async function ControlPage() {
   const phSeries = phRows.map((r) => Number(r.value)).reverse();
   const tempSeries = tempRows.map((r) => Number(r.value)).reverse();
 
-  const phRule: any = { low_threshold: 8.1, high_threshold: 8.4 };
-  const tempRule: any = { low_threshold: 76, high_threshold: 82 };
+  // In-range is judged against this tank's own targets (the ones set in the app), not fixed numbers.
+  const tankRow = (await supabase.from('tanks').select('tank_type, default_params').eq('id', tank.id).maybeSingle()).data as any;
+  const targets = resolveTargets(tankRow?.tank_type ?? tank.tank_type, tankRow?.default_params);
+  const phRule: any = { low_threshold: targets.ph.lo, high_threshold: targets.ph.hi };
+  const tempRule: any = { low_threshold: targets.temp.lo, high_threshold: targets.temp.hi };
   const phLast = phRows[0] ? Number(phRows[0].value) : null;
   const tempLast = tempRows[0] ? Number(tempRows[0].value) : null;
 
@@ -119,7 +123,7 @@ export default async function ControlPage() {
   const issues: { tone: string; text: string }[] = [];
   if (hub && hubOnline && !hubFresh) issues.push({ tone: 'amber', text: hub.name + ' is online but has not logged a probe reading since ' + relTime(hub.last_reading_at) });
   if (hub && !hubOnline) issues.push({ tone: 'bad', text: hub.name + ' is offline (last seen ' + relTime(hub.last_seen_at) + ')' });
-  if (phLast != null && phRule && (phLast < Number(phRule.low_threshold) || phLast > Number(phRule.high_threshold))) issues.push({ tone: 'bad', text: 'pH out of range at ' + phLast.toFixed(2) + ' (alert ' + phRule.low_threshold + ' to ' + phRule.high_threshold + ')' });
+  if (phLast != null && phRule && (phLast < Number(phRule.low_threshold) || phLast > Number(phRule.high_threshold))) issues.push({ tone: 'bad', text: 'pH out of range at ' + phLast.toFixed(2) + ' (target ' + phRule.low_threshold + ' to ' + phRule.high_threshold + ')' });
   if (hub && tempRows.length === 0) issues.push({ tone: 'dim', text: 'No temperature readings from the hub' });
   for (const o of outlets) if (!within(outletSeen(o), 48 * 60)) issues.push({ tone: 'amber', text: o.display_name + ' has not checked in since ' + relTime(outletSeen(o)) + '. The portal only sees outlets when the app checks them on your home Wi-Fi, so open the app at home to refresh it.' });
   if (apexConfigured && !apexActive) issues.push({ tone: 'dim', text: 'Apex sync is turned off - enable it in the app to pull probe data' });
@@ -163,7 +167,7 @@ export default async function ControlPage() {
 
       <div style={{ fontSize: 13, color: 'var(--mid)', margin: '20px 0 10px' }}>Live readings</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
-        <ProbeTile label='pH' value={phLast} unit='' dec={2} lo={phRule ? Number(phRule.low_threshold) : null} hi={phRule ? Number(phRule.high_threshold) : null} series={phSeries} color='#E879F9' updated={phRows[0]?.recorded_at} fresh={within(phRows[0]?.recorded_at, 20)} empty={!hub?.ph_enabled} emptyText='pH probe disabled' />
+        <ProbeTile label='pH' value={phLast} unit='' dec={2} lo={phRule ? Number(phRule.low_threshold) : null} hi={phRule ? Number(phRule.high_threshold) : null} series={phSeries} color='#E879F9' updated={phRows[0]?.recorded_at} fresh={within(phRows[0]?.recorded_at, 20)} empty={phRows.length === 0} emptyText='No pH readings yet' />
         <ProbeTile label='Temperature' value={tempLast} unit={DEG + 'F'} dec={1} lo={tempRule ? Number(tempRule.low_threshold) : null} hi={tempRule ? Number(tempRule.high_threshold) : null} series={tempSeries} color='#60A5FA' updated={tempRows[0]?.recorded_at} fresh={within(tempRows[0]?.recorded_at, 20)} empty={tempRows.length === 0} emptyText='No temp readings yet' />
       </div>
 

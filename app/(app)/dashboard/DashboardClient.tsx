@@ -42,7 +42,9 @@ const slopeFmt = (s: number | null | undefined, dec: number) => { if (s == null)
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const fmtDateY = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const fmtTime = (t: number) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-const daysSince = (t: number) => Math.floor((Date.now() - t) / DAY);
+// Calendar days, not 24-hour blocks: a water change at 9am four days ago is "4d ago" all day,
+// not "3d ago" until 9am.
+const daysSince = (t: number) => { const a = new Date(t), b = new Date(); return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY); };
 const rel = (t: number) => { const d = daysSince(t); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? d + 'd ago' : Math.round(d / 30) + 'mo ago'; };
 const parseDay = (s?: string | null) => (s ? new Date(s.length <= 10 ? s + 'T12:00:00' : s).getTime() : null);
 const dayKey = (t: number) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
