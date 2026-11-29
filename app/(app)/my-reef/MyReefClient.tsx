@@ -1,10 +1,14 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { type ReminderRow, mediaKindOf, mediaLabel, daysUntilDue, dueText } from '@/lib/media';
+import { parColor } from '@/lib/par';
 
-type Tank = { id: string; name: string; tank_type: string; display_gallons: number | null; sump_gallons: number | null; salt_brand: string | null; setup_date: string | null; started_at: string | null; has_refugium: boolean | null; refugium_macroalgae: string | null; dominant_coral: string | null; rock_type: string | null; journey_phase: number | null };
+type Tank = { id: string; name: string; tank_type: string; display_gallons: number | null; sump_gallons: number | null; salt_brand: string | null; setup_date: string | null; started_at: string | null; has_refugium: boolean | null; refugium_macroalgae: string | null; dominant_coral: string | null; rock_type: string | null; journey_phase: number | null; tank_brand: string | null; tank_model: string | null; length_in: number | null; width_in: number | null; height_in: number | null; location: string | null };
+type Overview = { reminders: ReminderRow[]; wc: { frequency: string; percent: number | null } | null; par: { avg: number; count: number; measuredOn: string } | null; journal: { count: number; lastTitle: string | null; lastAt: string | null } };
 type Live = { id: string; name: string; species: string | null; kind: string; image: string | null; care_level: string | null; quantity: number; health_status: string | null; acquired_date: string | null; notes: string | null; custom_type: string; custom_name: string; cost: number | null };
 type Equip = { id: string; name: string; brand: string | null; model: string | null; kind: string; image: string | null; install_date: string | null; notes: string | null; custom_type: string; custom_name: string; cost: number | null };
 type Light = { id: string; name: string; brand: string | null; model: string | null; kind: string; image: string | null; cost: number | null; on_time: string | null; off_time: string | null; distance_inches: number | null; quantity: number | null; ramp_up_minutes: number | null; ramp_down_minutes: number | null; channels: { key: string; color: string; label: string; peak_pct: number }[]; install_date: string | null; notes: string | null; custom_type: string; custom_name: string; bound: boolean; outletName: string | null };
@@ -33,7 +37,11 @@ const btnCss: CSSProperties = { background: 'var(--reef)', color: '#04121e', bor
 const ghostCss: CSSProperties = { background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 16px', cursor: 'pointer', fontSize: 14 };
 const chipCss: CSSProperties = { fontSize: 12.5, color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 999, padding: '4px 11px', textTransform: 'capitalize' };
 
-function fmtDate(d: string | null): string { if (!d) return ''; const dt = new Date(d); if (isNaN(dt.getTime())) return ''; return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
+function fmtDate(d: string | null): string { if (!d) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return fmtDay(d); const dt = new Date(d); if (isNaN(dt.getTime())) return ''; return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
+/** A date column (YYYY-MM-DD) read as a local day, so it never slips back a day in US time zones. */
+function fmtDay(d: string | null): string { if (!d) return ''; const [y, m, day] = d.slice(0, 10).split('-').map(Number); const dt = new Date(y, (m || 1) - 1, day || 1); if (isNaN(dt.getTime())) return ''; return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
+const MACRO_LABELS: Record<string, string> = { chaeto: 'Chaeto', caulerpa: 'Caulerpa', other: 'Macroalgae' };
+const ROCK_LABELS: Record<string, string> = { dry: 'Dry / base', live: 'Live rock' };
 function monthLabel(d: string | null): string { if (!d) return ''; const dt = new Date(d); if (isNaN(dt.getTime())) return ''; return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long' }); }
 function ageFrom(d: string | null): string { if (!d) return ''; const start = new Date(d).getTime(); if (isNaN(start)) return ''; const days = Math.floor((Date.now() - start) / 86400000); if (days < 0) return ''; const years = Math.floor(days / 365); const months = Math.floor((days % 365) / 30); if (years > 0) return years + 'y ' + months + 'm'; if (months > 0) return months + 'mo'; return days + 'd'; }
 
@@ -128,6 +136,50 @@ function parseMin(t: string | null): number | null {
   if (pm && h < 12) h += 12; if (am && h === 12) h = 0;
   return h * 60 + min;
 }
+/** "23:00" / "11:00 pm" -> "11:00 PM" so every fixture reads the same. */
+function fmtTime(t: string | null): string {
+  const m = parseMin(t);
+  if (m == null) return t ?? '';
+  const hh = Math.floor(m / 60) % 24; const mm = m % 60;
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return h12 + ':' + String(mm).padStart(2, '0') + ' ' + (hh < 12 ? 'AM' : 'PM');
+}
+/** Hours of light per day, or null without a full schedule. */
+function photoperiod(onT: string | null, offT: string | null): number | null {
+  const on = parseMin(onT); const off = parseMin(offT);
+  if (on == null || off == null) return null;
+  let p = (off - on) / 60; if (p < 0) p += 24;
+  return p;
+}
+/** Where the schedule says the light should be right now, and when it next changes. */
+function scheduleStatus(onT: string | null, offT: string | null): { on: boolean; line: string } | null {
+  const on = parseMin(onT); const off = parseMin(offT);
+  if (on == null || off == null || on === off) return null;
+  const d = new Date(); const now = d.getHours() * 60 + d.getMinutes();
+  const isOn = on < off ? now >= on && now < off : now >= on || now < off;
+  let mins = ((isOn ? off : on) - now + 1440) % 1440; if (mins === 0) mins = 1440;
+  const inText = mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + (mins % 60 ? ' ' + (mins % 60) + 'm' : '');
+  return { on: isOn, line: isOn ? 'Scheduled on · turns off at ' + fmtTime(offT) + ' (in ' + inText + ')' : 'Scheduled off · turns on at ' + fmtTime(onT) + ' (in ' + inText + ')' };
+}
+/** False on the server and during hydration, so clock-based text is only drawn in the browser. */
+function useMounted(): boolean { return useSyncExternalStore(() => () => {}, () => true, () => false); }
+const lightChip: CSSProperties = { fontSize: 10.5, fontWeight: 700, color: '#FACC15', background: 'rgba(234,179,8,0.14)', borderRadius: 999, padding: '3px 8px', whiteSpace: 'nowrap' };
+function FactRow({ label, value, note, warn, accent, onClick, href, last }: { label: string; value: string; note?: string | null; warn?: boolean; accent?: boolean; onClick?: () => void; href?: string; last?: boolean }) {
+  const inner = (
+    <>
+      <span style={{ fontSize: 13.5, color: 'var(--text-muted)', flex: '0 0 auto' }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
+        <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: accent ? 'var(--reef)' : 'var(--text-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
+        {note ? <span style={{ display: 'block', fontSize: 12, marginTop: 2, color: warn ? '#fbbf24' : 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span> : null}
+      </span>
+      {(onClick || href) ? <span aria-hidden style={{ color: 'var(--text-muted)', fontSize: 15, flex: '0 0 auto' }}>›</span> : null}
+    </>
+  );
+  const css: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', width: '100%', background: 'none', border: 'none', borderBottom: last ? 'none' : '1px solid var(--border)', color: 'inherit', font: 'inherit', textAlign: 'left', textDecoration: 'none' };
+  if (href) return <Link href={href} className={'factrow'} style={{ ...css, cursor: 'pointer' }}>{inner}</Link>;
+  if (onClick) return <button onClick={onClick} className={'factrow'} style={{ ...css, cursor: 'pointer' }}>{inner}</button>;
+  return <div style={css}>{inner}</div>;
+}
 function LightCurve({ lt }: { lt: Light }) {
   const onMin = parseMin(lt.on_time); const offMin = parseMin(lt.off_time);
   const W = 320; const H = 84; const base = H - 4; const top = 14;
@@ -159,32 +211,55 @@ function LightCurve({ lt }: { lt: Light }) {
 }
 function LightCard({ lt, onClick }: { lt: Light; onClick: () => void }) {
   const chans = (lt.channels || []).filter((c) => (c.peak_pct || 0) > 0).slice().sort((a, b) => (b.peak_pct || 0) - (a.peak_pct || 0));
-  const rampH = lt.ramp_up_minutes ? (Math.round((lt.ramp_up_minutes / 60) * 10) / 10) : 0;
+  const mounted = useMounted();
+  const pp = photoperiod(lt.on_time, lt.off_time);
+  const status = mounted ? scheduleStatus(lt.on_time, lt.off_time) : null;
+  const chips: string[] = [];
+  if (pp != null) chips.push(pp.toFixed(1) + 'h photoperiod');
+  if ((lt.ramp_up_minutes || 0) > 0) chips.push(lt.ramp_up_minutes + ' min ramp up');
+  if ((lt.ramp_down_minutes || 0) > 0) chips.push(lt.ramp_down_minutes + ' min ramp down');
+  if (lt.distance_inches) chips.push(lt.distance_inches + '" from water');
+  if (lt.quantity && lt.quantity > 1) chips.push(lt.quantity + ' fixtures');
   return (
     <button onClick={onClick} className={'reefcard'} style={{ ...cardCss, padding: 0, overflow: 'hidden', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '13px 15px 9px' }}>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(234,179,8,0.14)', color: '#eab308', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flex: '0 0 auto', border: '1px solid rgba(234,179,8,0.3)', fontSize: 14 }}>{(lt.name || 'L').slice(0, 1).toUpperCase()}</div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-light)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lt.name || 'Light'}{lt.quantity && lt.quantity > 1 ? '  x' + lt.quantity : ''}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[lt.brand, lt.model].filter(Boolean).join(' ') || 'Lighting'}</div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(lt.on_time && lt.off_time) ? fmtTime(lt.on_time) + ' – ' + fmtTime(lt.off_time) : ([lt.brand, lt.model].filter(Boolean).join(' ') || 'No schedule yet')}</div>
         </div>
         {(lt.bound || lt.cost != null) ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: '0 0 auto' }}>{lt.bound ? <span style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 0.5, color: '#eab308', background: 'rgba(234,179,8,0.14)', border: '1px solid rgba(234,179,8,0.35)', borderRadius: 999, padding: '3px 7px', textTransform: 'uppercase' }}>Auto</span> : null}{lt.cost != null ? <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--reef)' }}>${lt.cost.toFixed(0)}</span> : null}</span> : null}
       </div>
-      <div style={{ position: 'relative', background: 'radial-gradient(120% 90% at 50% 120%, rgba(59,130,246,0.10), rgba(4,10,20,0) 70%)' }}>
-        <LightCurve lt={lt} />
-        <span style={{ position: 'absolute', left: 12, bottom: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--text-light)', textShadow: '0 1px 3px #000' }}>{lt.on_time || ''}</span>
-        <span style={{ position: 'absolute', right: 12, bottom: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--text-light)', textShadow: '0 1px 3px #000' }}>{lt.off_time || ''}</span>
-      </div>
-      <div style={{ padding: '9px 15px 13px', display: 'flex', flexWrap: 'wrap', gap: '6px 10px', alignItems: 'center' }}>
-        {chans.map((c, i) => (
-          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: 'var(--text-muted)' }}>
-            <span style={{ width: 7, height: 7, borderRadius: 999, background: c.color, boxShadow: '0 0 6px ' + c.color, flex: '0 0 auto' }} />{c.label} {c.peak_pct}%
-          </span>
-        ))}
-        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 10, fontSize: 10.5, color: 'var(--text-muted)' }}>
-          {rampH ? <span>{rampH}h ramp</span> : null}
-          {lt.distance_inches != null ? <span>{lt.distance_inches} in</span> : null}
-        </span>
+      {pp != null ? (
+        <div style={{ position: 'relative', background: 'radial-gradient(120% 90% at 50% 120%, rgba(59,130,246,0.10), rgba(4,10,20,0) 70%)' }}>
+          <LightCurve lt={lt} />
+          <span style={{ position: 'absolute', left: 12, bottom: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--text-light)', textShadow: '0 1px 3px #000' }}>{fmtTime(lt.on_time)}</span>
+          <span style={{ position: 'absolute', right: 12, bottom: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--text-light)', textShadow: '0 1px 3px #000' }}>{fmtTime(lt.off_time)}</span>
+        </div>
+      ) : (
+        <div style={{ padding: '4px 15px 2px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>Add an on and off time to see this light&apos;s photoperiod and ramp curve.</div>
+      )}
+      <div style={{ padding: '10px 15px 14px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+        {status ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
+            <span style={{ width: 8, height: 8, borderRadius: 999, flex: '0 0 auto', background: status.on ? '#eab308' : 'var(--text-muted)', boxShadow: status.on ? '0 0 8px #eab308' : 'none' }} />{status.line}
+          </div>
+        ) : null}
+        {chips.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{chips.map((c) => <span key={c} style={lightChip}>{c}</span>)}</div> : null}
+        {chans.length ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {chans.map((c, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ width: 7, height: 7, borderRadius: 999, background: c.color, flex: '0 0 auto' }} />
+                <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', width: 74, flex: '0 0 auto', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</span>
+                <span style={{ flex: 1, height: 6, background: 'rgba(148,163,184,0.15)', borderRadius: 999, overflow: 'hidden' }}>
+                  <span style={{ display: 'block', width: Math.max(0, Math.min(100, c.peak_pct)) + '%', height: '100%', background: c.color, opacity: 0.8, borderRadius: 999 }} />
+                </span>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-light)', width: 36, textAlign: 'right', flex: '0 0 auto' }}>{c.peak_pct}%</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </button>
   );
@@ -225,7 +300,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-export default function MyReefClient({ userId, tank, livestock, equipment, lights, dosing, photos }: { userId: string; tank: Tank; livestock: Live[]; equipment: Equip[]; lights: Light[]; dosing: Dose[]; photos: Photo[] }) {
+export default function MyReefClient({ userId, tank, livestock, equipment, lights, dosing, photos, overview }: { userId: string; tank: Tank; livestock: Live[]; equipment: Equip[]; lights: Light[]; dosing: Dose[]; photos: Photo[]; overview: Overview }) {
   const router = useRouter();
   const [modal, setModal] = useState<null | { kind: 'tank' | 'live' | 'equip' | 'light' | 'dose'; id?: string }>(null);
   const [form, setForm] = useState<Record<string, any>>({});
@@ -251,6 +326,20 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
   const stockValue = livestock.reduce((s, l) => s + ((l.cost || 0) * (l.quantity || 1)), 0) + equipment.reduce((s, e) => s + (e.cost || 0), 0) + lights.reduce((s, l) => s + (l.cost || 0), 0);
   const liveKinds = useMemo(() => Array.from(new Set(livestock.map((l) => l.kind))), [livestock]);
   const filteredLive = liveFilter === 'all' ? livestock : livestock.filter((l) => l.kind === liveFilter);
+
+  const mounted = useMounted();
+  const media = overview.reminders.filter((r) => mediaKindOf(r) != null);
+  const nextMedia = media.filter((m) => m.next_due).sort((x, y) => String(x.next_due).localeCompare(String(y.next_due)))[0];
+  // Day counts depend on the viewer's clock, so they are filled in once the page is in the browser.
+  const mediaNote = mounted && nextMedia ? (media.length > 1 ? mediaLabel(nextMedia) + ' ' : 'Change ') + dueText(nextMedia.next_due) : null;
+  const mediaDue = mounted && media.some((m) => { const n = daysUntilDue(m.next_due); return n != null && n <= 0; });
+  const overdueCount = mounted ? overview.reminders.filter((r) => { const due = r.snoozed_until && r.next_due && r.snoozed_until > r.next_due ? r.snoozed_until : r.next_due; const n = daysUntilDue(due); return n != null && n < 0; }).length : 0;
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const monthKey = monthStart.getFullYear() + '-' + String(monthStart.getMonth() + 1).padStart(2, '0') + '-01';
+  const recentLiveCount = mounted ? livestock.filter((l) => l.acquired_date && l.acquired_date.slice(0, 10) >= monthKey).length : 0;
+  const wcText = overview.wc ? (overview.wc.percent != null ? overview.wc.percent + '% ' : '') + (overview.wc.frequency === 'weekly' ? 'weekly' : overview.wc.frequency === 'biweekly' ? 'every 2 wks' : 'monthly') : 'No schedule';
+  const dims = [tank.length_in, tank.width_in, tank.height_in].every((v) => v != null && Number(v) > 0) ? Number(tank.length_in) + ' × ' + Number(tank.width_in) + ' × ' + Number(tank.height_in) + ' in' : null;
+  const makeModel = [tank.tank_brand, tank.tank_model].filter(Boolean).join(' ');
 
   const timeline = useMemo(() => {
     const ev: { date: string; label: string; color: string }[] = [];
@@ -284,7 +373,7 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
   }
   function startCustom() { setForm((f) => ({ ...f, _isCustom: true, _catalogId: null, _displayName: '' })); setCatStep('details'); }
 
-  function openTank() { setErr(null); setForm({ name: tank.name, tank_type: tank.tank_type, display_gallons: tank.display_gallons ?? '', sump_gallons: tank.sump_gallons ?? '', salt_brand: tank.salt_brand || '', rock_type: tank.rock_type || '', dominant_coral: tank.dominant_coral || '', has_refugium: !!tank.has_refugium, refugium_macroalgae: tank.refugium_macroalgae || '', started_at: tank.started_at || '', setup_date: tank.setup_date || '' }); setModal({ kind: 'tank' }); }
+  function openTank() { setErr(null); setForm({ name: tank.name, tank_type: tank.tank_type, display_gallons: tank.display_gallons ?? '', sump_gallons: tank.sump_gallons ?? '', salt_brand: tank.salt_brand || '', rock_type: tank.rock_type || '', dominant_coral: tank.dominant_coral || '', has_refugium: !!tank.has_refugium, refugium_macroalgae: tank.refugium_macroalgae || '', started_at: tank.started_at || '', setup_date: tank.setup_date || '', tank_brand: tank.tank_brand || '', tank_model: tank.tank_model || '', length_in: tank.length_in ?? '', width_in: tank.width_in ?? '', height_in: tank.height_in ?? '' }); setModal({ kind: 'tank' }); }
   function openLiveAdd() { setErr(null); setForm({ quantity: 1, health_status: 'healthy', acquired_date: '', source: '', cost: '', notes: '', nickname: '', custom_type: 'fish', custom_name: '', _isCustom: false, _catalogId: null }); setCatQuery(''); setCatTypeFilter('all'); setCatResults([]); setCatStep('search'); setModal({ kind: 'live' }); searchCatalog('live', '', 'all'); }
   async function openLiveEdit(l: Live) { setErr(null); const supabase = createClient(); const res = await supabase.from('user_livestock').select('*').eq('id', l.id).single(); const r: any = res.data || {}; setForm({ _displayName: l.name, _isCustom: !r.catalog_id, _catalogId: r.catalog_id || null, _image: l.image, _scientific: l.species || '', custom_type: r.custom_type || l.kind || '', custom_name: r.custom_name || '', nickname: r.nickname || '', quantity: r.quantity ?? 1, health_status: r.health_status || 'healthy', acquired_date: r.acquired_date || '', source: r.source || '', cost: r.cost ?? '', notes: r.notes || '' }); setCatStep('details'); setModal({ kind: 'live', id: l.id }); }
   function openEquipAdd() { setErr(null); setForm({ install_date: '', last_maintenance: '', maintenance_interval_days: '', cost: '', notes: '', nickname: '', custom_type: 'light', custom_name: '', _isCustom: false, _catalogId: null }); setCatQuery(''); setCatTypeFilter('all'); setCatResults([]); setCatStep('search'); setModal({ kind: 'equip' }); searchCatalog('equip', '', 'all'); }
@@ -293,7 +382,7 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
   async function saveTank() {
     setBusy(true); setErr(null);
     const supabase = createClient();
-    const payload: Record<string, any> = { name: strOrNull(form.name) || tank.name, tank_type: strOrNull(form.tank_type) || tank.tank_type, display_gallons: numOrNull(form.display_gallons), sump_gallons: numOrNull(form.sump_gallons), salt_brand: strOrNull(form.salt_brand), rock_type: strOrNull(form.rock_type), dominant_coral: strOrNull(form.dominant_coral), has_refugium: !!form.has_refugium, refugium_macroalgae: strOrNull(form.refugium_macroalgae), started_at: strOrNull(form.started_at), setup_date: strOrNull(form.setup_date) };
+    const payload: Record<string, any> = { name: strOrNull(form.name) || tank.name, tank_type: strOrNull(form.tank_type) || tank.tank_type, display_gallons: numOrNull(form.display_gallons), sump_gallons: numOrNull(form.sump_gallons), salt_brand: strOrNull(form.salt_brand), rock_type: strOrNull(form.rock_type), dominant_coral: strOrNull(form.dominant_coral), has_refugium: !!form.has_refugium, refugium_macroalgae: strOrNull(form.refugium_macroalgae), started_at: strOrNull(form.started_at), setup_date: strOrNull(form.setup_date), tank_brand: strOrNull(form.tank_brand), tank_model: strOrNull(form.tank_model), length_in: numOrNull(form.length_in), width_in: numOrNull(form.width_in), height_in: numOrNull(form.height_in) };
     const resp = await supabase.from('tanks').update(payload).eq('id', tank.id);
     setBusy(false);
     if (resp.error) { setErr(resp.error.message); return; }
@@ -387,6 +476,8 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
               <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5 }}>{tank.name}</h1>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                 <span style={{ ...chipCss }}>{tank.tank_type} reef</span>
+                {makeModel && <span style={{ ...chipCss, textTransform: 'none' }}>{makeModel}</span>}
+                {tank.location && <span style={{ ...chipCss, textTransform: 'none' }}>{tank.location}</span>}
                 {(tank.started_at || tank.setup_date) && <span style={{ ...chipCss }}>{ageFrom(tank.started_at || tank.setup_date)} running</span>}
                 {tank.journey_phase != null && <span style={{ ...chipCss, color: 'var(--reef)', borderColor: 'var(--border-hover)' }}>Phase {tank.journey_phase}</span>}
                 {stockValue > 0 && <span style={{ ...chipCss, color: 'var(--reef-soft)', borderColor: 'var(--border-hover)', textTransform: 'none' }}>${stockValue.toFixed(0)} invested</span>}
@@ -401,11 +492,30 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
             <Spec k='Dominant coral' v={tank.dominant_coral || '-'} />
             <Spec k='Refugium' v={tank.has_refugium ? (tank.refugium_macroalgae || 'Yes') : '-'} />
             <Spec k='Started' v={fmtDate(tank.started_at || tank.setup_date) || '-'} />
-            
-            
-            
-            
+            {dims ? <Spec k='Dimensions' v={dims} /> : null}
           </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginBottom: 24, alignItems: 'start' }}>
+        <div style={{ ...cardCss, padding: '16px 20px 6px' }}>
+          <div style={{ ...labelCss, marginBottom: 2 }}>How it runs</div>
+          <FactRow label='Refugium' value={tank.has_refugium ? (MACRO_LABELS[tank.refugium_macroalgae || ''] || tank.refugium_macroalgae || 'Yes') : 'None'} onClick={openTank} />
+          <FactRow label='Filter media' value={media.length ? media.map(mediaLabel).join(', ') : 'None added'} note={mediaNote} warn={mediaDue} />
+          <FactRow label='Salt mix' value={tank.salt_brand || 'Add'} accent={!tank.salt_brand} onClick={openTank} />
+          <FactRow label='Water changes' value={wcText} />
+          <FactRow label='Rock' value={ROCK_LABELS[tank.rock_type || ''] || tank.rock_type || 'Add'} accent={!tank.rock_type} onClick={openTank} />
+          <FactRow label='PAR map' value={overview.par ? 'Average ' + overview.par.avg : 'Map your readings'} accent={!overview.par}
+            note={overview.par ? overview.par.count + ' reading' + (overview.par.count === 1 ? '' : 's') + ' · ' + fmtDay(overview.par.measuredOn) : null} href='/my-reef/par-map' />
+          <FactRow label='Reminders' value={overview.reminders.length ? overview.reminders.length + ' set' : 'None set'} note={overdueCount ? overdueCount + ' overdue' : null} warn last />
+        </div>
+        <div style={{ ...cardCss, padding: '16px 20px 6px' }}>
+          <div style={{ ...labelCss, marginBottom: 2 }}>Tank story</div>
+          <FactRow label='Timeline' value={timeline.length ? timeline.length + ' event' + (timeline.length === 1 ? '' : 's') : 'View'} accent href='#timeline' />
+          <FactRow label='Journal' value={overview.journal.count > 0 ? overview.journal.count + (overview.journal.count === 1 ? ' entry' : ' entries') : 'No entries yet'}
+            note={overview.journal.lastAt ? fmtDate(overview.journal.lastAt) + (overview.journal.lastTitle ? ' · ' + overview.journal.lastTitle : '') : null} last={!(stockValue > 0) && !(recentLiveCount > 0)} />
+          {recentLiveCount > 0 ? <FactRow label='New this month' value={recentLiveCount + ' added'} last={!(stockValue > 0)} /> : null}
+          {stockValue > 0 ? <FactRow label='Invested' value={'$' + stockValue.toLocaleString('en-US', { maximumFractionDigits: 0 })} last /> : null}
         </div>
       </div>
 
@@ -495,10 +605,18 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 30, marginBottom: 14 }}>
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>Lighting <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{lights.length}</span></h2>
       </div>
+      <Link href='/my-reef/par-map' className={'reefcard'} style={{ ...cardCss, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 14, textDecoration: 'none', marginBottom: 14 }}>
+        <span aria-hidden style={{ width: 40, height: 40, borderRadius: 12, flex: '0 0 auto', border: '1px solid var(--border-hover)', background: 'linear-gradient(135deg, ' + parColor(60) + ', ' + parColor(150) + ' 45%, ' + parColor(250) + ' 75%, ' + parColor(380) + ')' }} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: 'var(--text-light)' }}>PAR map</span>
+          <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{overview.par ? 'Average ' + overview.par.avg + ' across ' + overview.par.count + ' reading' + (overview.par.count === 1 ? '' : 's') + ', measured ' + fmtDay(overview.par.measuredOn) + '. See where each coral fits.' : 'Have a PAR meter? Map your readings and see where each coral fits.'}</span>
+        </span>
+        <span aria-hidden style={{ color: 'var(--text-muted)', fontSize: 18 }}>›</span>
+      </Link>
       {lights.length === 0 ? (
         <div style={{ color: 'var(--text-muted)', fontSize: 14, padding: '8px 0' }}>No lights added yet. Add lighting in the NextUpReef app.</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(284px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 14, alignItems: 'start' }}>
           {lights.map((lt) => <LightCard key={lt.id} lt={lt} onClick={() => openLightEdit(lt)} />)}
         </div>
       )}
@@ -512,7 +630,7 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
         </div>
       )}
 
-      <h2 style={{ fontSize: 20, fontWeight: 700, marginTop: 30, marginBottom: 14 }}>Timeline</h2>
+      <h2 id='timeline' style={{ fontSize: 20, fontWeight: 700, marginTop: 30, marginBottom: 14, scrollMarginTop: 20 }}>Timeline</h2>
       {timeline.length === 0 ? (
         <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>No dated events yet. Add acquired or install dates to build your reef history.</div>
       ) : (
@@ -543,6 +661,15 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
             <Field label='Rock type'><input style={inputCss} value={form.rock_type || ''} onChange={(e) => set('rock_type', e.target.value)} /></Field>
           </Row>
           <Field label='Dominant coral'><input style={inputCss} value={form.dominant_coral || ''} onChange={(e) => set('dominant_coral', e.target.value)} /></Field>
+          <Row>
+            <Field label='Tank brand'><input style={inputCss} value={form.tank_brand || ''} onChange={(e) => set('tank_brand', e.target.value)} /></Field>
+            <Field label='Tank model'><input style={inputCss} value={form.tank_model || ''} onChange={(e) => set('tank_model', e.target.value)} /></Field>
+          </Row>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            <Field label='Length (in)'><input type='number' style={inputCss} value={form.length_in ?? ''} onChange={(e) => set('length_in', e.target.value)} /></Field>
+            <Field label='Width (in)'><input type='number' style={inputCss} value={form.width_in ?? ''} onChange={(e) => set('width_in', e.target.value)} /></Field>
+            <Field label='Height (in)'><input type='number' style={inputCss} value={form.height_in ?? ''} onChange={(e) => set('height_in', e.target.value)} /></Field>
+          </div>
           <Row>
             <Field label='Started'><input type='date' style={inputCss} value={form.started_at || ''} onChange={(e) => set('started_at', e.target.value)} /></Field>
             <Field label='Setup date'><input type='date' style={inputCss} value={form.setup_date || ''} onChange={(e) => set('setup_date', e.target.value)} /></Field>

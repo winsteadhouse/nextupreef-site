@@ -19,7 +19,7 @@ export default async function MyReefPage() {
 
   const full = (await supabase
     .from('tanks')
-    .select('id, name, tank_type, display_gallons, sump_gallons, salt_brand, setup_date, started_at, has_refugium, refugium_macroalgae, dominant_coral, rock_type, journey_phase')
+    .select('id, name, tank_type, display_gallons, sump_gallons, salt_brand, setup_date, started_at, has_refugium, refugium_macroalgae, dominant_coral, rock_type, journey_phase, tank_brand, tank_model, length_in, width_in, height_in, location')
     .eq('id', tank.id)
     .maybeSingle()).data as any;
 
@@ -100,8 +100,27 @@ export default async function MyReefPage() {
   const dosingRows = ((await supabase.from('dosing_products').select('*').eq('tank_id', tank.id).eq('is_active', true).order('created_at', { ascending: true })).data ?? []) as any[];
   const dosing = dosingRows.map((d) => ({ id: d.id, brand: d.product_brand || '', name: d.product_name || '', parameter: d.parameter || 'other', daily_amount: d.daily_amount != null ? Number(d.daily_amount) : null, dose_unit: d.dose_unit || '', doses_per_day: d.doses_per_day ?? null, schedule: d.schedule || null, system: d.dosing_system || null, delivery: d.delivery || null, notes: d.notes || null, parameters_covered: Array.isArray(d.parameters_covered) ? d.parameters_covered : [], bound: d.outlet_id != null, outletName: d.outlet_id ? (outletName[d.outlet_id] || null) : null }));
 
+  // "How it runs" and "Tank story", the same rows the app shows on My Reef.
+  const [remRes, wcRes, parRes, journalRes] = await Promise.all([
+    supabase.from('maintenance_reminders').select('id, name, media_kind, frequency_days, last_completed, next_due, snoozed_until').eq('tank_id', tank.id).eq('is_active', true).order('created_at', { ascending: true }),
+    supabase.from('water_change_schedules').select('frequency, percent_change').eq('tank_id', tank.id).eq('is_active', true).limit(1),
+    supabase.from('par_maps').select('measured_on, points').eq('tank_id', tank.id).order('measured_on', { ascending: false }).order('created_at', { ascending: false }).limit(1),
+    supabase.from('tank_journal').select('title, created_at', { count: 'exact' }).eq('tank_id', tank.id).order('created_at', { ascending: false }).limit(1),
+  ]);
+  const parRow = ((parRes.data ?? []) as any[])[0];
+  const parVals = (Array.isArray(parRow?.points) ? parRow.points : []).map((pt: any) => Number(pt?.par)).filter((n: number) => Number.isFinite(n));
+  const wcRow = ((wcRes.data ?? []) as any[])[0];
+  const lastJournal = ((journalRes.data ?? []) as any[])[0];
+  const overview = {
+    reminders: ((remRes.data ?? []) as any[]).map((r) => ({ id: String(r.id), name: String(r.name ?? ''), media_kind: r.media_kind ?? null, frequency_days: r.frequency_days ?? null, last_completed: r.last_completed ?? null, next_due: r.next_due ?? null, snoozed_until: r.snoozed_until ?? null })),
+    wc: wcRow ? { frequency: String(wcRow.frequency ?? ''), percent: numOr(wcRow.percent_change) } : null,
+    par: parVals.length ? { avg: Math.round(parVals.reduce((x: number, y: number) => x + y, 0) / parVals.length), count: parVals.length, measuredOn: String(parRow.measured_on) } : null,
+    journal: { count: journalRes.count ?? 0, lastTitle: lastJournal?.title ? String(lastJournal.title) : null, lastAt: lastJournal?.created_at ? String(lastJournal.created_at) : null },
+  };
+
   return (
     <MyReefClient
+      overview={overview}
       userId={user.id}
       tank={full}
       livestock={livestock}
