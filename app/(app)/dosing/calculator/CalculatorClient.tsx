@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { isAppAutomated, lastDoseChange, primaryParamOf, type DosingProduct } from '@/lib/dosing-constants';
+import { alsoAdds, isAppAutomated, lastDoseChange, primaryParamOf, type DosingProduct } from '@/lib/dosing-constants';
 import { CATALOG } from '@/lib/dosing-catalog';
 import { nowMs } from '@/lib/devices';
 import { DAILY_MAX_RISE, GAL_TO_L, PARAM_LABEL, PARAM_UNIT, correctionPlan, dialIn, dosedMostDays, fmtDose, isSteady, isValidStrength, parseNum, roundDose, spreadOf, trendOf, type Pt, type Strength, type TestParam } from '@/lib/dosing-math';
@@ -86,6 +86,11 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
     const started = changedAt === lastChange.at ? lastChange.started : !chosen?.product?.dose_changed_at;
     return `since ${when}, when ${started ? 'you started' : 'you changed the dose of'} ${mineToo ? 'this product' : productName(p)}`;
   })();
+  // Products dialled in by alkalinity that also add this one (kalkwasser adds calcium).
+  const alsoBy = param === 'alk' ? [] : products.filter((p) => alsoAdds(p, param));
+  const alsoText = alsoBy.length
+    ? `${alsoBy.map(productName).join(' and ')} also ${alsoBy.length === 1 ? 'adds' : 'add'} ${PARAM_LABEL[param].toLowerCase()}, but ${alsoBy.length === 1 ? 'it is' : 'they are'} set on the Alkalinity tab: one pump cannot be dialled by two trends. A change there moves ${PARAM_LABEL[param].toLowerCase()} too, so check this trend after any change.`
+    : null;
   // Every scheduled product that is dialled in by this parameter. More than one means: change one at a time.
   const sameParam = products.filter((p) => primaryParamOf(p) === param && p.daily_amount && !['as_needed', 'as needed'].includes(String(p.schedule ?? '').toLowerCase()));
   const trend = useMemo(() => (mounted ? trendOf(series[param], 21, mode === 'dial' ? changedAt : 0) : null), [mounted, series, param, mode, changedAt]);
@@ -154,7 +159,7 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
               return <button key={c.key} type='button' onClick={() => { setProductKey(c.key); setMsg(null); }} style={{ padding: '7px 12px', borderRadius: 999, border: '2px solid ' + (on ? '#0EA5E9' : 'var(--hair-2)'), background: on ? 'rgba(14,165,233,.12)' : 'transparent', color: on ? '#7DD3FC' : 'var(--hi)', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{c.label}{c.strength ? null : <span style={{ color: 'var(--dim)' }}> · no strength</span>}</button>;
             })}
           </div>
-        ) : <div style={{ fontSize: 13, color: 'var(--mid)', lineHeight: 1.55 }}>{mode === 'dial' ? `None of your products dose ${PARAM_LABEL[param].toLowerCase()} on a daily amount yet. Add one in the app under Dosing.` : 'No products found.'}</div>}
+        ) : <div style={{ fontSize: 13, color: 'var(--mid)', lineHeight: 1.55 }}>{mode === 'dial' ? (alsoText ? `No product is dialled in by ${PARAM_LABEL[param].toLowerCase()} on its own. ${alsoText}` : `None of your products dose ${PARAM_LABEL[param].toLowerCase()} on a daily amount yet. Add one in the app under Dosing.`) : 'No products found.'}</div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 13, color: 'var(--mid)', fontWeight: 600, width: 110 }}>Water volume</span>
           <input style={input} inputMode='decimal' value={gallons} onChange={(e) => setGallons(e.target.value)} placeholder='gal' aria-label='Water volume in gallons' />
@@ -183,7 +188,7 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
             ) : (
               <>
                 <div style={{ fontSize: 13, color: 'var(--mid)', lineHeight: 1.55 }}>
-                  {!choices.length ? `No ${PARAM_LABEL[param].toLowerCase()} product yet. Add one under Dosing in the app and it can be dialled in here.`
+                  {!choices.length ? (alsoText ? `Not enough ${PARAM_LABEL[param].toLowerCase()} tests in the last 3 weeks to show a trend. Log it 3 times over 4+ days.` : `No ${PARAM_LABEL[param].toLowerCase()} product yet. Add one under Dosing in the app and it can be dialled in here.`)
                     : recent.length >= 3 && recentSpanDays < 4 ? `You have ${recent.length} ${PARAM_LABEL[param].toLowerCase()} tests, but they are inside ${Math.max(1, Math.round(recentSpanDays))} day${Math.round(recentSpanDays) === 1 ? '' : 's'}. Spread them over 4+ days and the trend becomes readable.`
                     : recent.length === 0 ? (windowReason
                       ? `No ${PARAM_LABEL[param].toLowerCase()} tests ${windowReason}. Tests from before that change cannot show what the new dosing does. Log ${PARAM_LABEL[param].toLowerCase()} 3 times over 4+ days, at the same time of day, and your dose can be worked out.`

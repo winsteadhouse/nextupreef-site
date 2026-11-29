@@ -310,3 +310,26 @@ export function lastDoseChange(
   });
   return { at, index, started };
 }
+
+/** Systems that add calcium and/or magnesium along with the alkalinity they are dialled in by. */
+const ALSO_ADDS: Record<string, ('ca' | 'mg')[]> = {
+  all_in_one: ['ca', 'mg'], kalkwasser: ['ca'], ca_reactor: ['ca'],
+  '2part': ['ca'], '3part': ['ca', 'mg'], '4part': ['ca', 'mg'],
+};
+/** One-bottle systems. A multi-part entry only counts as the whole system when it says so. */
+const ONE_BOTTLE = ['all_in_one', 'kalkwasser', 'ca_reactor'];
+
+/**
+ * True when `p` is dialled in by alkalinity but also adds `param` (kalkwasser adds calcium,
+ * an all-in-one adds calcium and magnesium). The calculator does not dial such a product on
+ * the calcium or magnesium tab: one pump would get two answers. It names it instead, so
+ * 'nothing you dose adds calcium' is never said about a kalk tank.
+ * Same rule as alsoSupplies() in supabase/functions/reef-chat/doseFacts.ts.
+ */
+export function alsoAdds(p: Pick<DosingProduct, 'part' | 'parameter' | 'dosing_system' | 'parameters_covered'>, param: 'ca' | 'mg'): boolean {
+  if (primaryParamOf(p) !== 'alk') return false;
+  const sys = String(p.dosing_system ?? '');
+  if (!(ALSO_ADDS[sys] ?? []).includes(param)) return false;
+  if (p.part === 'alk' || p.part === 'ca' || p.part === 'mg') return false;
+  return ONE_BOTTLE.includes(sys) ? true : p.part === 'all';
+}
