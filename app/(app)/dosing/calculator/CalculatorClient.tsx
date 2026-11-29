@@ -6,8 +6,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { isAppAutomated, primaryParamOf, type DosingProduct } from '@/lib/dosing-constants';
+import { isAppAutomated, lastDoseChange, primaryParamOf, type DosingProduct } from '@/lib/dosing-constants';
 import { CATALOG } from '@/lib/dosing-catalog';
+import { nowMs } from '@/lib/devices';
 import { DAILY_MAX_RISE, GAL_TO_L, PARAM_LABEL, PARAM_UNIT, correctionPlan, dialIn, dosedMostDays, fmtDose, isSteady, isValidStrength, parseNum, roundDose, spreadOf, trendOf, type Pt, type Strength, type TestParam } from '@/lib/dosing-math';
 
 const DAY = 86400000;
@@ -57,40 +58,55 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
   // Only trust tests taken after the dose last changed (or the product was added).
   const startedAt = chosen?.product?.dose_changed_at ?? (chosen?.product as unknown as { created_at?: string } | undefined)?.created_at ?? null;
   // A one-off top-up also restarts the clock, unless that "as needed" product is really dosed most days.
-  const lastOneOff = useMemo(() => {
-    let last = 0;
+  const oneOff = useMemo(() => {
+    let last = 0; let name = '';
     for (const p of products) {
       if (primaryParamOf(p) !== param) continue;
       const asNeeded = ['as_needed', 'as needed'].includes(String(p.schedule ?? '').toLowerCase()) || !p.daily_amount;
       const times = handDoses[p.id] ?? [];
       if (!asNeeded || !times.length || dosedMostDays(times)) continue;
-      last = Math.max(last, times[0]);
+      if (times[0] > last) { last = times[0]; name = productName(p); }
     }
-    return last;
+    return { at: last, name };
   }, [products, handDoses, param]);
-  const changedAt = Math.max(startedAt ? new Date(startedAt).getTime() : 0, lastOneOff);
+  const lastOneOff = oneOff.at;
+  // Any regular product dialled in by this parameter changing restarts the clock for all of
+  // them (lib/dosing-constants lastDoseChange, same rule as the app and the AI Advisor).
+  const lastChange = useMemo(() => (mounted ? lastDoseChange(products as never, param) : { at: 0, index: -1, started: false }), [mounted, products, param]);
+  const ownChange = startedAt ? new Date(startedAt).getTime() : 0;
+  const changedAt = Math.max(ownChange, lastChange.at, lastOneOff);
+  // Why the window starts where it does, in words.
+  const windowReason = (() => {
+    if (!changedAt || changedAt < (mounted ? nowMs() : 0) - 21 * DAY) return null;
+    const when = new Date(changedAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
+    if (changedAt === lastOneOff && oneOff.name) return `since ${when}, your last one-off dose of ${oneOff.name}`;
+    const p = changedAt === lastChange.at && lastChange.index >= 0 ? products[lastChange.index] : chosen?.product ?? null;
+    if (!p) return `since ${when}`;
+    const mineToo = chosen?.product && p.id === chosen.product.id;
+    const started = changedAt === lastChange.at ? lastChange.started : !chosen?.product?.dose_changed_at;
+    return `since ${when}, when ${started ? 'you started' : 'you changed the dose of'} ${mineToo ? 'this product' : productName(p)}`;
+  })();
+  // Every scheduled product that is dialled in by this parameter. More than one means: change one at a time.
+  const sameParam = products.filter((p) => primaryParamOf(p) === param && p.daily_amount && !['as_needed', 'as needed'].includes(String(p.schedule ?? '').toLowerCase()));
   const trend = useMemo(() => (mounted ? trendOf(series[param], 21, mode === 'dial' ? changedAt : 0) : null), [mounted, series, param, mode, changedAt]);
   const steady = useMemo(() => !!trend && isSteady(trend.slope, spreadOf(series[param], 21, mode === 'dial' ? changedAt : 0), param), [trend, series, param, mode, changedAt]);
   const recent = useMemo(() => {
     if (!mounted) return [] as Pt[];
-    const cut = Math.max(Date.now() - 21 * DAY, changedAt);
+    const cut = Math.max(nowMs() - 21 * DAY, changedAt);
     return series[param].filter((p) => p.t >= cut).sort((a, b) => a.t - b.t);
   }, [mounted, series, param, changedAt]);
   const recentSpanDays = recent.length > 1 ? (recent[recent.length - 1].t - recent[0].t) / DAY : 0;
   const sched = String(chosen?.product?.schedule ?? '').toLowerCase();
   const every = sched.startsWith('every ') ? Math.max(1, parseInt(sched.replace(/[^0-9]/g, ''), 10) || 1) : 1;
   const per = every === 1 ? '/day' : ` every ${every} days`;
-  const dial = useMemo(() => {
-    if (mode !== 'dial' || !chosen?.product || !trend) return null;
-    return dialIn({ dose: Number(chosen.product.daily_amount), unit: chosen.unit, slope: trend.slope, slopeSE: trend.se, param, tankL, strength: chosen.strength, everyDays: every });
-  }, [mode, chosen, trend, param, tankL, every]);
+  // Cheap to compute, so plain values rather than memos (the React compiler handles them).
+  const dial = mode !== 'dial' || !chosen?.product || !trend ? null
+    : dialIn({ dose: Number(chosen.product.daily_amount), unit: chosen.unit, slope: trend.slope, slopeSE: trend.se, param, tankL, strength: chosen.strength, everyDays: every });
   const cur = parseNum(current || (lastReading ? String(lastReading.v) : ''));
   const tgt = parseNum(target || String(targets[param]));
   const targetOk = tgt >= SANE[param][0] && tgt <= SANE[param][1];
-  const fix = useMemo(() => {
-    if (mode !== 'fix' || !chosen?.strength || !(cur > 0) || !(tgt > 0) || !targetOk) return null;
-    return correctionPlan({ current: cur, target: tgt, param, tankL, strength: chosen.strength, unit: chosen.unit });
-  }, [mode, chosen, cur, tgt, param, tankL, targetOk]);
+  const fix = mode !== 'fix' || !chosen?.strength || !(cur > 0) || !(tgt > 0) || !targetOk ? null
+    : correctionPlan({ current: cur, target: tgt, param, tankL, strength: chosen.strength, unit: chosen.unit });
 
   async function apply() {
     if (!dial || !chosen?.product || applying) return;
@@ -145,6 +161,12 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
           <span style={{ fontSize: 13, color: 'var(--mid)', fontWeight: 700 }}>gal</span>
         </div>
         <div style={{ fontSize: 11.5, color: tankL > 0 ? 'var(--dim)' : 'var(--amber)' }}>{tankL > 0 ? 'Display + sump. Lower it a bit if rock and sand take up a lot of space.' : 'Enter your water volume to get exact amounts.'}</div>
+        {chosen && isKalk(chosen) ? (
+          <div style={banner('warn')}>
+            <b style={{ display: 'block', marginBottom: 2 }}>Kalkwasser moves more than alkalinity</b>
+            It adds calcium along with alkalinity, and it raises pH. Lowering it lowers calcium and pH a little too; raising it raises both. After a change, retest alkalinity, calcium and pH.
+          </div>
+        ) : null}
       </div>
 
       {mode === 'dial' ? (
@@ -163,12 +185,21 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
                 <div style={{ fontSize: 13, color: 'var(--mid)', lineHeight: 1.55 }}>
                   {!choices.length ? `No ${PARAM_LABEL[param].toLowerCase()} product yet. Add one under Dosing in the app and it can be dialled in here.`
                     : recent.length >= 3 && recentSpanDays < 4 ? `You have ${recent.length} ${PARAM_LABEL[param].toLowerCase()} tests, but they are inside ${Math.max(1, Math.round(recentSpanDays))} day${Math.round(recentSpanDays) === 1 ? '' : 's'}. Spread them over 4+ days and the trend becomes readable.`
-                    : recent.length === 0 ? `Log ${PARAM_LABEL[param].toLowerCase()} 3 times over 4+ days, at the same time of day, and your dose can be worked out.`
-                    : `${recent.length} of 3 tests so far${changedAt ? ' since you changed this dose' : ''}. ${3 - recent.length === 1 ? 'One more' : `${3 - recent.length} more`}, spread over 4+ days at the same time of day, and your trend can be read.`}
+                    : recent.length === 0 ? (windowReason
+                      ? `No ${PARAM_LABEL[param].toLowerCase()} tests ${windowReason}. Tests from before that change cannot show what the new dosing does. Log ${PARAM_LABEL[param].toLowerCase()} 3 times over 4+ days, at the same time of day, and your dose can be worked out.`
+                      : `Log ${PARAM_LABEL[param].toLowerCase()} 3 times over 4+ days, at the same time of day, and your dose can be worked out.`)
+                    : `${recent.length} of 3 tests so far${windowReason ? ' ' + windowReason : ''}. ${3 - recent.length === 1 ? 'One more' : `${3 - recent.length} more`}, spread over 4+ days at the same time of day, and your trend can be read.`}
                 </div>
                 {choices.length ? <div style={{ display: 'flex', gap: 6 }}>{[0, 1, 2].map((i) => <span key={i} style={{ flex: 1, height: 6, borderRadius: 3, background: i < recent.length ? 'var(--good)' : 'var(--raised)' }} />)}</div> : null}
               </>
             )}
+            {trend && windowReason ? <div style={{ fontSize: 12.5, color: 'var(--mid)', lineHeight: 1.55 }}>Only tests {windowReason} are counted. Tests from before a dosing change cannot show what the new dosing does.</div> : null}
+            {sameParam.length > 1 ? (
+              <div style={banner('info')}>
+                <b style={{ display: 'block', marginBottom: 2 }}>{sameParam.length} products add {PARAM_LABEL[param].toLowerCase()}: {sameParam.map(productName).join(' and ')}</b>
+                The trend is the result of all of them together, so the calculator cannot tell which one caused it, and each product will show its own suggestion. Change only one, then retest over 4+ days before changing another. Changing both at once corrects the same drift twice.
+              </div>
+            ) : null}
           </div>
           {dial && chosen?.product ? (
             <div style={{ ...card, borderColor: dial.status === 'stable' && steady ? 'rgba(54,216,155,.35)' : 'rgba(91,141,239,.35)' }}>
@@ -184,9 +215,25 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
               {dial.consumptionPerDay != null ? <div style={{ fontSize: 13, color: 'var(--mid)' }}>Your tank uses about {fmt(dial.consumptionPerDay, param === 'alk' ? 2 : 1)} {u}/day.</div> : null}
               {dial.capped ? <div style={banner('warn')}>This is a big jump, so it is capped at 30%. Retest in 2–3 days and run the calculator again.</div> : null}
               {dial.method === 'percent' && strengthHint ? <div style={{ fontSize: 12.5, color: '#7DD3FC' }}>Add this product&apos;s strength from the label for an exact number.{strengthHint}</div> : null}
-              {dial.status !== 'stable' ? <div><button type='button' onClick={apply} disabled={applying} style={{ background: 'linear-gradient(90deg,var(--cyan-dim),var(--cyan))', color: '#04201d', border: 0, borderRadius: 9, padding: '10px 16px', font: 'inherit', fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}>{applying ? 'Saving…' : 'Update my daily dose'}</button></div> : null}
+              {dial.status !== 'stable' && dial.newDose !== Number(chosen.product.daily_amount) ? (
+                chosen.product.outlet_id || chosen.product.apex_did ? (
+                  <div style={banner('info')}>
+                    <b style={{ display: 'block', marginBottom: 2 }}>How to apply this</b>
+                    {chosen.product.apex_did
+                      ? `This pump runs on your Apex, which only the app can reach on your home Wi-Fi. In the app, open this doser on the Apex screen and save ${dial.newDose} ${chosen.unit}${per}.`
+                      : `This pump runs from a smart plug. The plug stores how many seconds it runs, and only the app on your home Wi-Fi can rewrite that. In the app, open Dosing, then Dose calculator, and press Update my daily dose: it changes the plug and confirms the new ${dial.newDose} ${chosen.unit}${per}. Nothing is changed from the web.`}
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--mid)', lineHeight: 1.55 }}>
+                      Saving changes the amount NextUpReef tracks for this product to {dial.newDose} {chosen.unit}{per}: your daily checklist, reminders and history use it from now on. It does not change any pump or equipment; {String(chosen.product.delivery ?? chosen.product.method ?? 'manual').toLowerCase() === 'manual' ? 'you dose the new amount by hand' : 'you set the new amount on your own doser'}.
+                    </div>
+                    <div><button type='button' onClick={apply} disabled={applying} style={{ background: 'linear-gradient(90deg,var(--cyan-dim),var(--cyan))', color: '#04201d', border: 0, borderRadius: 9, padding: '10px 16px', font: 'inherit', fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}>{applying ? 'Saving…' : 'Save new dose'}</button></div>
+                  </div>
+                )
+              ) : null}
               {msg ? <div style={banner(msg.tone)}><b style={{ display: 'block', marginBottom: 2 }}>{msg.title}</b>{msg.text}</div> : null}
-              <div style={{ fontSize: 11.5, color: 'var(--dim)' }}>This holds your current level. If you’re below target, use “Fix a low reading” first. Change one product at a time and retest in 3 days.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--dim)' }}>This holds your current level. If you’re below target, use “Fix a low reading” first. Change one product at a time and retest over 4+ days.</div>
             </div>
           ) : null}
         </>

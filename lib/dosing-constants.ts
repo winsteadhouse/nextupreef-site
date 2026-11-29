@@ -284,3 +284,29 @@ export function isUnlinkedDoser(p: Pick<DosingProduct, 'outlet_id' | 'apex_did' 
   if (p.outlet_id || p.apex_did) return false;
   return (p.delivery ?? p.method) === 'doser';
 }
+
+/**
+ * When the regular dosing of `param` last changed: the newest dose change (or, for a product
+ * never changed, the day it was added) among the scheduled, unpaused products dialled in by
+ * that parameter. With two products feeding alkalinity, a change to EITHER changes the trend,
+ * so tests from before it cannot judge the other. Using only the chosen product's own date
+ * recommended a kalkwasser cut from a rise the user had already answered by changing
+ * All-For-Reef (Adam's Office Tank, 2026-11-29).
+ * Keep in step with the same rule in supabase/functions/reef-chat/doseFacts.ts.
+ */
+export function lastDoseChange(
+  products: (Pick<DosingProduct, 'part' | 'parameter' | 'dosing_system' | 'parameters_covered' | 'schedule' | 'daily_amount' | 'dose_changed_at'> & { created_at?: string | null; paused_until?: string | null })[],
+  param: 'alk' | 'ca' | 'mg',
+  now = Date.now(),
+): { at: number; index: number; started: boolean } {
+  let at = 0, index = -1, started = false;
+  products.forEach((p, i) => {
+    if (primaryParamOf(p) !== param) return;
+    if (['as_needed', 'as needed'].includes(String(p.schedule ?? '').toLowerCase()) || !p.daily_amount) return;
+    if (p.paused_until && new Date(p.paused_until).getTime() > now) return;
+    const iso = p.dose_changed_at ?? p.created_at ?? null;
+    const t = iso ? new Date(iso).getTime() : NaN;
+    if (Number.isFinite(t) && t <= now && t > at) { at = t; index = i; started = !p.dose_changed_at; }
+  });
+  return { at, index, started };
+}

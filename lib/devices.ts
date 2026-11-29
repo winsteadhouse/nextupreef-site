@@ -77,3 +77,6 @@ export const isHeaterKind = (k: string | null | undefined) => String(k ?? '').to
 
 /** ISO timestamp `days` ago. For server-side query windows. */
 export const daysAgoIso = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+
+/** Current time. A named helper so client components read the clock in one obvious place. */
+export const nowMs = () => Date.now();
