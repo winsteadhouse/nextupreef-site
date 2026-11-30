@@ -52,6 +52,8 @@ const KIND: Record<string, { label: string; color: string; feature: string }> = 
   smart_outlets: { label: '', color: GD, feature: 'Smart outlets' },
   push_enabled: { label: '', color: AM, feature: 'Push notifications on' },
   new_tank_journey: { label: '', color: GD, feature: 'New Tank Guide active' },
+  par_map: { label: '', color: '#FDE047', feature: 'PAR map' },
+  filter_media: { label: '', color: BL, feature: 'Filter media' },
   dose_log: { label: 'Logged a dose', color: AM, feature: 'Dose logging' },
   portal: { label: 'Opened the web portal', color: RO, feature: 'Web portal' },
   open: { label: 'Opened the app', color: '#566679', feature: 'App opens' },
