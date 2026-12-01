@@ -33,6 +33,8 @@ export type DosingProduct = {
   strength?: Strength | null;
   reminder_hour_utc?: number | null;
   dose_changed_at?: string | null;
+  redsea_integration_id?: string | null;
+  redsea_head?: number | null;
 };
 
 export const DOSING_SYSTEMS: {
@@ -155,6 +157,8 @@ export function primaryParamOf(p: Pick<DosingProduct, "part" | "parameter" | "do
 
 /** True when the product is dosed by an app-controlled device (Shelly outlet or Apex). */
 export const isAppAutomated = (p: Pick<DosingProduct, "outlet_id" | "apex_did">) => !!(p.outlet_id || p.apex_did);
+/** A product kept in step with a Red Sea ReefDose head: its amount and schedule are set in ReefBeat. */
+export const isReefDoseProduct = (p: Pick<DosingProduct, "redsea_integration_id">) => !!p.redsea_integration_id;
 
 /* ------------------------------ doser brands ------------------------------ *
  * Someone with a dosing pump we cannot talk to has typed its model into

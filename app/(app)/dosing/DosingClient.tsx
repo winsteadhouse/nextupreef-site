@@ -48,6 +48,7 @@ function Section({ title, right, children }: { title: string; right?: ReactNode;
 function deliveryOf(p: DosingProduct, links: DoserLink): { text: string; href?: string } {
   if (p.apex_did) return { text: 'Apex outlet ' + p.apex_did, href: '/control/apex' };
   if (p.outlet_id) { const o = links.outlets.find((x) => x.id === p.outlet_id); return { text: 'Smart plug' + (o ? ' · ' + o.name : ''), href: '/control/outlets' }; }
+  if (p.redsea_integration_id) return { text: 'Red Sea ReefDose' + (p.redsea_head ? ' · head ' + p.redsea_head : '') + ', set in ReefBeat', href: '/control/redsea' };
   const how = String(p.delivery ?? p.method ?? 'manual').toLowerCase();
   if (how === 'manual') return { text: 'By hand' };
   if (how === 'ato') return { text: 'Through your top-off' };

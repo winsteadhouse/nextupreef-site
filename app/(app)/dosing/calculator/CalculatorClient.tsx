@@ -118,6 +118,7 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
     const p = chosen.product; const newDose = dial.newDose;
     // An Apex or smart-plug doser holds its dose on the device, which only the app on your home Wi-Fi can reach.
     if (p.apex_did) { setMsg({ tone: 'info', title: 'Set this on the doser', text: `Nothing was changed. To dose ${newDose} ${chosen.unit}${per}, open this doser on the Apex screen in the app and save the new amount so it reaches your Apex.` }); return; }
+    if (p.redsea_integration_id) { setMsg({ tone: 'info', title: 'Set this in ReefBeat', text: `Nothing was changed. Your ReefDose runs its own schedule. Set ${newDose} ${chosen.unit}${per} for this head in the ReefBeat app and NextUpReef picks it up on its next read.` }); return; }
     if (p.outlet_id) { setMsg({ tone: 'info', title: 'Change it in the app', text: `Nothing was changed. This pump's run time is stored on its smart plug, so the new amount (${newDose} ${chosen.unit}${per}) has to be written from the app on your home Wi-Fi. Open Dosing in the app and run the calculator there; it updates the plug and confirms it.` }); return; }
     if (!confirm(`${every === 1 ? 'Update daily dose?' : 'Update dose?'}\n${productName(p)}: ${p.daily_amount} → ${newDose} ${chosen.unit}${per}`)) return;
     setApplying(true);
@@ -221,10 +222,12 @@ export default function CalculatorClient({ tankId, tankName, gallons: initialGal
               {dial.capped ? <div style={banner('warn')}>This is a big jump, so it is capped at 30%. Retest in 2–3 days and run the calculator again.</div> : null}
               {dial.method === 'percent' && strengthHint ? <div style={{ fontSize: 12.5, color: '#7DD3FC' }}>Add this product&apos;s strength from the label for an exact number.{strengthHint}</div> : null}
               {dial.status !== 'stable' && dial.newDose !== Number(chosen.product.daily_amount) ? (
-                chosen.product.outlet_id || chosen.product.apex_did ? (
+                chosen.product.outlet_id || chosen.product.apex_did || chosen.product.redsea_integration_id ? (
                   <div style={banner('info')}>
                     <b style={{ display: 'block', marginBottom: 2 }}>How to apply this</b>
-                    {chosen.product.apex_did
+                    {chosen.product.redsea_integration_id
+                      ? `This head runs on your Red Sea ReefDose. Set ${dial.newDose} ${chosen.unit}${per} for it in the ReefBeat app; NextUpReef reads the new amount from the doser. Nothing is changed from here.`
+                      : chosen.product.apex_did
                       ? `This pump runs on your Apex, which only the app can reach on your home Wi-Fi. In the app, open this doser on the Apex screen and save ${dial.newDose} ${chosen.unit}${per}.`
                       : `This pump runs from a smart plug. The plug stores how many seconds it runs, and only the app on your home Wi-Fi can rewrite that. In the app, open Dosing, then Dose calculator, and press Update my daily dose: it changes the plug and confirms the new ${dial.newDose} ${chosen.unit}${per}. Nothing is changed from the web.`}
                   </div>

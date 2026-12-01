@@ -12,7 +12,7 @@ type Overview = { reminders: ReminderRow[]; wc: { frequency: string; percent: nu
 type Live = { id: string; name: string; species: string | null; kind: string; image: string | null; care_level: string | null; quantity: number; health_status: string | null; acquired_date: string | null; notes: string | null; custom_type: string; custom_name: string; cost: number | null };
 type Equip = { id: string; name: string; brand: string | null; model: string | null; kind: string; image: string | null; install_date: string | null; notes: string | null; custom_type: string; custom_name: string; cost: number | null };
 type Light = { id: string; name: string; brand: string | null; model: string | null; kind: string; image: string | null; cost: number | null; on_time: string | null; off_time: string | null; distance_inches: number | null; quantity: number | null; ramp_up_minutes: number | null; ramp_down_minutes: number | null; channels: { key: string; color: string; label: string; peak_pct: number }[]; install_date: string | null; notes: string | null; custom_type: string; custom_name: string; bound: boolean; outletName: string | null };
-type Dose = { id: string; brand: string; name: string; parameter: string; daily_amount: number | null; dose_unit: string; doses_per_day: number | null; schedule: string | null; system: string | null; delivery: string | null; notes: string | null; parameters_covered: string[]; bound: boolean; outletName: string | null };
+type Dose = { id: string; brand: string; name: string; parameter: string; daily_amount: number | null; dose_unit: string; doses_per_day: number | null; schedule: string | null; system: string | null; delivery: string | null; notes: string | null; parameters_covered: string[]; bound: boolean; outletName: string | null; reefDose?: string | null };
 type Photo = { id: string; user_id: string | null; tank_id: string | null; photo_url: string; storage_path: string; month: string; created_at: string | null };
 
 const LIVE_TYPES = ['fish', 'sps', 'lps', 'softie', 'anemone', 'invert'];
@@ -421,7 +421,7 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
     let freqMode = 'daily'; let intervalDays = '';
     if (sched === 'as_needed' || sched === 'as needed') freqMode = 'as_needed';
     else if (sched.indexOf('every ') === 0) { freqMode = 'interval'; intervalDays = sched.split('').filter((ch) => ch >= '0' && ch <= '9').join(''); }
-    setForm({ _brand: d.brand, _name: d.name, _bound: d.bound, _outletName: d.outletName, parameter: d.parameter || 'other', daily_amount: d.daily_amount ?? '', dose_unit: d.dose_unit || 'ml', doses_per_day: d.doses_per_day ?? '', freqMode, intervalDays, delivery: d.delivery || 'manual', system: d.system || 'other', notes: d.notes || '', is_active: true });
+    setForm({ _brand: d.brand, _name: d.name, _bound: d.bound, _outletName: d.outletName, _reefDose: d.reefDose ?? null, parameter: d.parameter || 'other', daily_amount: d.daily_amount ?? '', dose_unit: d.dose_unit || 'ml', doses_per_day: d.doses_per_day ?? '', freqMode, intervalDays, delivery: d.delivery || 'manual', system: d.system || 'other', notes: d.notes || '', is_active: true });
     setModal({ kind: 'dose', id: d.id });
   }
   async function saveLight() {
@@ -828,7 +828,9 @@ export default function MyReefClient({ userId, tank, livestock, equipment, light
           </div>
           {form._bound ? (
             <>
-              <Banner>Controlled by {form._outletName || 'a smart outlet'}. This dosing product is on Shelly automation, so its schedule is read-only here. Edit it in the NextUpReef app to keep the doser in sync.</Banner>
+              {form._reefDose
+                ? <Banner>Run by your Red Sea ReefDose ({form._reefDose}). Its amount and schedule come from the doser, so they are read-only here. Change them in the ReefBeat app and NextUpReef picks them up on its next read.</Banner>
+                : <Banner>Controlled by {form._outletName || 'a smart outlet'}. This dosing product is on Shelly automation, so its schedule is read-only here. Edit it in the NextUpReef app to keep the doser in sync.</Banner>}
               <Row><RoView label='Parameter' value={PARAM_LABEL[form.parameter] || form.parameter} /><RoView label='System' value={DOSE_SYSTEMS.find((x) => x.id === form.system)?.label || form.system} /></Row>
               <RoView label='Frequency' value={form.freqMode === 'as_needed' ? 'As needed' : (form.freqMode === 'interval' ? ('Every ' + (form.intervalDays || '?') + ' days') : ((form.doses_per_day || '?') + 'x daily'))} />
               {form.freqMode !== 'as_needed' ? <RoView label='Amount' value={((form.daily_amount !== '' && form.daily_amount != null) ? form.daily_amount : '-') + ' ' + (form.dose_unit || '')} /> : null}

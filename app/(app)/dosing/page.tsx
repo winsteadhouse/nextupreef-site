@@ -15,7 +15,7 @@ export default async function DosingPage() {
     supabase.from('dosing_products').select('*').eq('tank_id', tank.id).eq('is_active', true).order('created_at', { ascending: true }),
     supabase.from('dose_events').select('id, product_id, outlet_id, amount_ml, dosed_at, source, note').eq('tank_id', tank.id).gte('dosed_at', daysAgoIso(30)).order('dosed_at', { ascending: false }).limit(2000),
     // Hand-logged doses on their own, as the app does: pump-confirmed doses can push them out of the list above.
-    supabase.from('dose_events').select('id, product_id, outlet_id, amount_ml, dosed_at, source, note').eq('tank_id', tank.id).neq('source', 'hub_confirmed').gte('dosed_at', daysAgoIso(60)).order('dosed_at', { ascending: false }).limit(500),
+    supabase.from('dose_events').select('id, product_id, outlet_id, amount_ml, dosed_at, source, note').eq('tank_id', tank.id).in('source', ['user_log', 'manual']).gte('dosed_at', daysAgoIso(60)).order('dosed_at', { ascending: false }).limit(500),
     supabase.from('parameter_logs').select('logged_at, alk, ca, mg').eq('tank_id', tank.id).gte('logged_at', daysAgoIso(45)).or('alk.not.is.null,ca.not.is.null,mg.not.is.null').order('logged_at', { ascending: false }).limit(1000),
     supabase.from('smart_outlets').select('id, display_name, equipment_kind, last_seen_on_network, last_seen_at').eq('tank_id', tank.id).eq('is_active', true),
     supabase.from('controller_integrations').select('id, controller_type').eq('tank_id', tank.id).eq('is_active', true),

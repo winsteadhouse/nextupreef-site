@@ -30,7 +30,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
     supabase.from('dosing_products').select('*').eq('tank_id', tank.id).eq('is_active', true),
     // Newest first, and only rows that carry one of these three: hourly controller rows must not push the newest tests out.
     supabase.from('parameter_logs').select('logged_at, alk, ca, mg').eq('tank_id', tank.id).gte('logged_at', daysAgoIso(45)).or('alk.not.is.null,ca.not.is.null,mg.not.is.null').order('logged_at', { ascending: false }).limit(1000),
-    supabase.from('dose_events').select('product_id, dosed_at').eq('tank_id', tank.id).neq('source', 'hub_confirmed').gte('dosed_at', daysAgoIso(45)).order('dosed_at', { ascending: false }).limit(500),
+    supabase.from('dose_events').select('product_id, dosed_at').eq('tank_id', tank.id).in('source', ['user_log', 'manual']).gte('dosed_at', daysAgoIso(45)).order('dosed_at', { ascending: false }).limit(500),
   ]);
   const t = tankRes.data as any;
   const gallons = (Number(t?.display_gallons) || 0) + (Number(t?.sump_gallons) || 0);
