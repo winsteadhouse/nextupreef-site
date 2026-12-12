@@ -31,6 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/blog/uv-sterilizer-reef-tank`, lastModified: new Date("2026-11-24"), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/blog/reef-tank-parameters-chart`, lastModified: new Date("2026-09-14"), changeFrequency: "monthly", priority: 0.95 },
     { url: `${baseUrl}/blog/reef-tank-dosing-calculator`, lastModified: new Date("2026-09-14"), changeFrequency: "monthly", priority: 0.95 },
+    { url: `${baseUrl}/blog/reef-tank-icp-test-results`, lastModified: new Date("2026-12-12"), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/blog/reef-tank-nitrate-phosphate-guide`, lastModified: new Date("2026-09-14"), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/blog/reef-tank-water-change-guide`, lastModified: new Date("2026-09-14"), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/blog/two-part-vs-all-in-one-vs-kalkwasser`, lastModified: new Date("2026-09-14"), changeFrequency: "monthly", priority: 0.9 },

@@ -5,7 +5,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Features: The Complete Reef Tank Tracking & AI App",
   description:
-    "Every NextUpReef feature in one place: reef tank parameter logging, Reef AI Advisor, Reef AI Chat, Stocking Advisor, livestock and equipment tracking, cost tracking, Reef Score, a Dosing screen with reminders and a dose calculator, Shelly automation, Neptune Apex control, Tank Builds and the Build Planner.",
+    "Every NextUpReef feature in one place: reef tank parameter logging (50+ parameters with ICP lab results), Reef AI Advisor, Reef AI Chat, Stocking Advisor, livestock and equipment tracking, cost tracking, Reef Score, a Dosing screen with reminders and a dose calculator, Shelly automation, Neptune Apex control, Tank Builds and the Build Planner.",
   alternates: { canonical: "https://nextupreef.com/features" },
   openGraph: {
     title: "Features — NextUpReef: The Complete Reef Tank Tracking & AI App",
@@ -30,6 +30,7 @@ const softwareSchema = {
   featureList: [
     "Reef tank parameter logging and trend charts",
     "Custom parameter target ranges",
+    "Triton ICP lab result import: 45 elements, heavy metals and trace elements",
     "Reef AI Advisor chemistry analysis",
     "Reef AI Chat",
     "AI Stocking Advisor",
@@ -278,7 +279,7 @@ export default function FeaturesPage() {
       <section id="tracking" style={{ borderTop: "1px solid rgba(44,196,214,0.1)", padding: "72px 24px", maxWidth: "1080px", margin: "0 auto", scrollMarginTop: "80px" }}>
         <div className="section-label">Parameter Tracking</div>
         <h2 style={{ fontSize: "clamp(26px, 4vw, 38px)", fontWeight: 900, margin: "12px 0 16px", letterSpacing: "-0.03em", lineHeight: 1.12, color: "var(--text-light)" }}>Log every parameter,<br />see every trend.</h2>
-        <p style={{ fontSize: "17px", color: "var(--text-muted)", lineHeight: 1.7, margin: "0 0 32px", maxWidth: "680px" }}>NextUpReef is built around fast, accurate logging. Record alkalinity, calcium, magnesium, nitrate, phosphate, salinity, pH, temperature, ammonia and nitrite — color-coded against your targets the moment you type, with last values pre-filled so a full test session takes seconds.</p>
+        <p style={{ fontSize: "17px", color: "var(--text-muted)", lineHeight: 1.7, margin: "0 0 32px", maxWidth: "680px" }}>NextUpReef is built around fast, accurate logging. Record alkalinity, calcium, magnesium, nitrate, phosphate, salinity, pH, temperature, ammonia and nitrite — color-coded against your targets the moment you type, with last values pre-filled so a full test session takes seconds. Add a Triton ICP lab test and you&apos;re tracking over 50 parameters, down to the trace elements and heavy metals.</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
             <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>Fast parameter logging</div>
@@ -299,6 +300,10 @@ export default function FeaturesPage() {
           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
             <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>Backdate and edit</div>
             <div style={{ fontSize: "14px", color: "var(--text-muted)", lineHeight: 1.65 }}>Forgot to log yesterday? Backdate any entry, or edit and correct past logs so your history stays honest.</div>
+          </div>
+          <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
+            <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>ICP lab results <span style={{ fontSize: "11px", fontWeight: 800, color: "#0EA5E9", marginLeft: "6px" }}>PRO</span></div>
+            <div style={{ fontSize: "14px", color: "var(--text-muted)", lineHeight: 1.65 }}>Import your Triton ICP and see all 45 elements against the lab&apos;s targets. Heavy metals are flagged first, anything off is explained using what you dose and the media you run, and your own kit is checked against the lab. Goby and the Reef AI Advisor use it too. <Link href="/blog/reef-tank-icp-test-results" style={{ color: "var(--reef)", fontWeight: 700 }}>How to read an ICP</Link></div>
           </div>
           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
             <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>Apex auto-import</div>

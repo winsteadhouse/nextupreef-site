@@ -47,7 +47,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What does Pro add?",
-        a: "Pro adds Goby (voice and chat), the Reef AI Advisor, the Stocking Advisor and AI photo logging, the Tank Journal, multiple tanks, chart history beyond 90 days, unlimited reminders, the dose calculator and daily dosing reminder, Neptune Apex, CoralVue HYDROS and Shelly smart outlet integrations, deeper Community Insights and the web dashboard.",
+        a: "Pro adds Goby (voice and chat), the Reef AI Advisor, the Stocking Advisor and AI photo logging, the Tank Journal, ICP lab result import, multiple tanks, chart history beyond 90 days, unlimited reminders, the dose calculator and daily dosing reminder, Neptune Apex, CoralVue HYDROS and Shelly smart outlet integrations, deeper Community Insights and the web dashboard.",
       },
       {
         q: "How much does Pro cost?",
@@ -78,7 +78,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Which parameters can I track?",
-        a: "Alkalinity (dKH), calcium, magnesium, nitrate, phosphate, salinity, pH, temperature (F), ammonia and nitrite. Salinity can be logged as specific gravity (SG) or PPT. ORP is not a logged parameter.",
+        a: "Over 50. You log 10 everyday parameters yourself: alkalinity (dKH), calcium, magnesium, nitrate, phosphate, salinity, pH, temperature (F), ammonia and nitrite. Salinity can be logged as specific gravity (SG) or PPT. On top of that, NextUpReef Pro imports Triton ICP lab results, which cover 45 elements: major elements like sodium, chloride, potassium, strontium, boron and bromide, trace elements like iodine, iron, manganese, zinc, nickel, molybdenum and cobalt, and heavy metals like copper, lead, tin, aluminium and mercury. ORP is not a logged parameter.",
+      },
+      {
+        q: "Can I import ICP test results?",
+        a: "Yes, with NextUpReef Pro. Download the CSV from your Triton ICP results page and open it in the app. NextUpReef shows every element against the lab's target, flags any heavy metals first, explains what is off in plain English using what you actually dose and run in your filter, and compares the lab's calcium, magnesium, phosphate and salinity with your own test kit so you know how far your kit reads off. Goby and the Reef AI Advisor read your latest ICP too, so their advice covers trace elements, not just the 10 everyday parameters. Triton is supported today; more labs are planned.",
       },
       {
         q: "What do the colors mean while I type?",

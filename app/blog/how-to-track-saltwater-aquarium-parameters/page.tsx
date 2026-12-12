@@ -234,7 +234,7 @@ export default function HowToTrackPost() {
           </ul>
 
           <p>
-            NextUpReef is built around all of these. It's free, available on iOS and Android, and tracks all 10 core reef parameters with real-time color feedback as you type — green for in-range, yellow for close, red for out of range.
+            NextUpReef is built around all of these. It's free, available on iOS and Android, and tracks all 10 core reef parameters, plus 45 more elements when you import a Triton ICP lab test, with real-time color feedback as you type — green for in-range, yellow for close, red for out of range.
           </p>
 
           <div style={{

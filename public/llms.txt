@@ -5,6 +5,7 @@
 ## What it does
 
 - Parameter logging: alkalinity, calcium, magnesium, nitrate, phosphate, salinity, pH, temperature, ammonia and nitrite, with trend charts and target ranges by tank type (mixed reef, SPS, LPS, soft coral, fish only, nano).
+- ICP lab results (Pro): import a Triton ICP CSV and track 45 elements (major, trace and heavy metals) against the lab's targets, for over 50 parameters in total. The app flags heavy metals, explains what is off using the tank's dosing and filter media, compares the lab with the user's own test kit, and feeds the result to Goby and the Reef AI Advisor.
 - Reef Score and Stability Score: two 0-100 scores that summarize how close a tank is to its targets and how steady it has been.
 - Reminders: water changes, filter socks, dosing and any custom maintenance task, with push notifications.
 - Livestock, equipment, dosing and lighting records for each tank, plus a journal and a build timeline.
@@ -34,6 +35,7 @@ Reef and saltwater aquarium hobbyists, from a first nano tank through to SPS sys
 - [FAQ](https://nextupreef.com/faq)
 - [Best reef tank tracking apps compared](https://nextupreef.com/blog/best-reef-tank-tracking-app)
 - [Reef tank parameters chart](https://nextupreef.com/blog/reef-tank-parameters-chart)
+- [Reef tank ICP test results: how to read them](https://nextupreef.com/blog/reef-tank-icp-test-results)
 - [How to connect a Neptune Apex](https://nextupreef.com/blog/how-to-connect-apex)
 - [CoralVue HYDROS vs Neptune Apex](https://nextupreef.com/blog/coralvue-hydros-vs-neptune-apex)
 - [Tablet dashboard for a reef tank](https://nextupreef.com/blog/reef-tank-tablet-dashboard)

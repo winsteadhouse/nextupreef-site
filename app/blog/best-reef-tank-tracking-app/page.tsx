@@ -167,7 +167,7 @@ export default function BestReefAppPost() {
               <strong style={{ color: "var(--text-light)" }}>Price:</strong> Free with optional Pro ($4.99/mo or $39.99/yr)
             </p>
             <p style={{ margin: "0 0 12px 0" }}>
-              NextUpReef is purpose-built for reef keepers, not general aquarium hobbyists. The free version tracks 10 parameters with real-time color feedback as you type, calculates a Reef Score and Stability Score that tell you how your tank is actually doing, and organizes everything by tank type — SPS, LPS, Mixed Reef, Softies, Nano, ULNS, and Fish Only all have tailored default ranges.
+              NextUpReef is purpose-built for reef keepers, not general aquarium hobbyists. The free version tracks the 10 everyday reef parameters with real-time color feedback as you type (Pro adds Triton ICP lab results, for over 50 in total), calculates a Reef Score and Stability Score that tell you how your tank is actually doing, and organizes everything by tank type — SPS, LPS, Mixed Reef, Softies, Nano, ULNS, and Fish Only all have tailored default ranges.
             </p>
             <p style={{ margin: "0 0 12px 0" }}>
               <strong style={{ color: "var(--text-light)" }}>AI features (Pro):</strong> The Reef AI Advisor analyzes your full tank data — parameters, equipment, livestock, dosing, and journey phase — and gives you a prioritized list of action items based on what your tank actually needs. Ask Reef AI Chat answers reef questions with full tank context (no more generic Google answers). AI Photo Parameter Logging lets you snap a photo of a test kit and the app reads the values for you. Goby, the built-in assistant, also takes questions and logs results by voice.
