@@ -283,7 +283,7 @@ export default function FeaturesPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
             <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>Fast parameter logging</div>
-            <div style={{ fontSize: "14px", color: "var(--text-muted)", lineHeight: 1.65 }}>Alk, Ca, Mg, NO3, PO4, salinity, pH, temp, ammonia and nitrite. Last values pre-fill automatically and each entry is color-coded green / amber / red against your target the instant you type it.</div>
+            <div style={{ fontSize: "14px", color: "var(--text-muted)", lineHeight: 1.65 }}>Alk, Ca, Mg, NO3, PO4, salinity, pH, temp, ammonia and nitrite. Last values pre-fill automatically and each entry is color-coded green / amber / red against your target the instant you type it. Upload your ICP results and you&apos;re tracking over 50 parameters.</div>
           </div>
           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "14px", padding: "22px 24px" }}>
             <div style={{ fontSize: "16px", fontWeight: 900, color: "var(--text-light)", marginBottom: "8px" }}>Custom target ranges</div>
