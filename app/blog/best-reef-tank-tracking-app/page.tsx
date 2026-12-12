@@ -32,7 +32,7 @@ const articleSchema = {
     logo: { "@type": "ImageObject", url: "https://nextupreef.com/brand/logo-v2.png" },
   },
   datePublished: "2026-04-04",
-  dateModified: "2026-11-25",
+  dateModified: "2026-12-12",
   mainEntityOfPage: "https://nextupreef.com/blog/best-reef-tank-tracking-app",
 };
 
@@ -167,7 +167,17 @@ export default function BestReefAppPost() {
               <strong style={{ color: "var(--text-light)" }}>Price:</strong> Free with optional Pro ($4.99/mo or $39.99/yr)
             </p>
             <p style={{ margin: "0 0 12px 0" }}>
+              <strong style={{ color: "var(--text-light)" }}>In short:</strong> 50+ parameters with ICP import, Goby (a voice and chat reef assistant that logs tests, doses, water changes and journal notes for you), the Reef AI Advisor, and direct control of Apex, HYDROS, GHL, Red Sea ReefBeat, Jebao and Shelly gear. No other reef app combines all four.
+            </p>
+            <p style={{ margin: "0 0 12px 0" }}>
               NextUpReef is purpose-built for reef keepers, not general aquarium hobbyists. The free version tracks the 10 everyday reef parameters with real-time color feedback as you type (Pro adds Triton ICP lab results, for over 50 in total), calculates a Reef Score and Stability Score that tell you how your tank is actually doing, and organizes everything by tank type — SPS, LPS, Mixed Reef, Softies, Nano, ULNS, and Fish Only all have tailored default ranges.
+            </p>
+            <p style={{ margin: "0 0 12px 0" }}>
+              <strong style={{ color: "var(--text-light)" }}>Goby, the reef assistant (Pro):</strong> Tap the mic and say &quot;alk 8.4, calcium 440&quot;, &quot;I dosed 10 mL of All For Reef&quot; or &quot;note I harvested the chaeto&quot;, and Goby logs it. Ask &quot;why is my alk dropping?&quot; and it answers using your own tank data. Typed chat works the same way.
+            </p>
+            <p style={{ margin: "0 0 12px 0" }}>
+              <strong style={{ color: "var(--text-light)" }}>ICP lab results (Pro):</strong> Import a Triton ICP and see all 45 elements against the lab&apos;s targets, heavy metals flagged first, and each problem explained using what you actually dose and the media you run. Your own test kit is checked against the lab. See{" "}
+              <Link href="/blog/reef-tank-icp-test-results" style={{ color: "var(--reef)", fontWeight: 700 }}>how to read ICP results</Link>.
             </p>
             <p style={{ margin: "0 0 12px 0" }}>
               <strong style={{ color: "var(--text-light)" }}>AI features (Pro):</strong> The Reef AI Advisor analyzes your full tank data — parameters, equipment, livestock, dosing, and journey phase — and gives you a prioritized list of action items based on what your tank actually needs. Ask Reef AI Chat answers reef questions with full tank context (no more generic Google answers). AI Photo Parameter Logging lets you snap a photo of a test kit and the app reads the values for you. Goby, the built-in assistant, also takes questions and logs results by voice.
@@ -190,13 +200,45 @@ export default function BestReefAppPost() {
             </p>
           </div>
 
+          <div style={{
+            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
+            borderRadius: "20px", padding: "28px", marginBottom: "24px"
+          }}>
+            <h3 style={{ fontSize: "22px", fontWeight: "900", color: "var(--text-light)", marginBottom: "8px" }}>
+              2. Reef Trak — Best for Lab Data on a Budget
+            </h3>
+            <p style={{ margin: "0 0 12px 0" }}>
+              <strong style={{ color: "var(--text-light)" }}>Platforms:</strong> iOS &amp; Android &nbsp;|&nbsp;
+              <strong style={{ color: "var(--text-light)" }}>Price:</strong> Free, with a one-time Premium unlock (about $9.99)
+            </p>
+            <p style={{ margin: 0 }}>
+              Reef Trak tracks a long list of parameters including trace elements, imports ICP results from several labs, and reads Neptune Trident and HYDROS data. The one-time price is its biggest draw. It has no voice assistant, and its AI is a data export for use in another AI tool rather than an advisor built around your tank.
+            </p>
+          </div>
+
+          <div style={{
+            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
+            borderRadius: "20px", padding: "28px", marginBottom: "24px"
+          }}>
+            <h3 style={{ fontSize: "22px", fontWeight: "900", color: "var(--text-light)", marginBottom: "8px" }}>
+              3. ReefDiary — Best for Expense Tracking
+            </h3>
+            <p style={{ margin: "0 0 12px 0" }}>
+              <strong style={{ color: "var(--text-light)" }}>Platforms:</strong> iOS &amp; Android &nbsp;|&nbsp;
+              <strong style={{ color: "var(--text-light)" }}>Price:</strong> Free tier, Pro subscription
+            </p>
+            <p style={{ margin: 0 }}>
+              ReefDiary tracks 30+ parameters including trace elements, reads ICP PDF reports with AI, and has budget and expense tracking plus AI chat. It does not control equipment or log by voice.
+            </p>
+          </div>
+
           {/* App 2 - ReefBay */}
           <div style={{
             background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
             borderRadius: "20px", padding: "28px", marginBottom: "24px"
           }}>
             <h3 style={{ fontSize: "22px", fontWeight: "900", color: "var(--text-light)", marginBottom: "8px" }}>
-              2. ReefBay — Best for Community + Marketplace
+              4. ReefBay — Best for Community + Marketplace
             </h3>
             <p style={{ margin: "0 0 12px 0" }}>
               <strong style={{ color: "var(--text-light)" }}>Platforms:</strong> iOS &amp; Android &nbsp;|&nbsp;
@@ -213,7 +255,7 @@ export default function BestReefAppPost() {
             borderRadius: "20px", padding: "28px", marginBottom: "24px"
           }}>
             <h3 style={{ fontSize: "22px", fontWeight: "900", color: "var(--text-light)", marginBottom: "8px" }}>
-              3. Aquarimate — Best Paid Option for General Aquarium Use
+              5. Aquarimate — Best Paid Option for General Aquarium Use
             </h3>
             <p style={{ margin: "0 0 12px 0" }}>
               <strong style={{ color: "var(--text-light)" }}>Platforms:</strong> iOS &amp; Android &nbsp;|&nbsp;
@@ -230,7 +272,7 @@ export default function BestReefAppPost() {
             borderRadius: "20px", padding: "28px", marginBottom: "40px"
           }}>
             <h3 style={{ fontSize: "22px", fontWeight: "900", color: "var(--text-light)", marginBottom: "8px" }}>
-              4. Pocket Marine — Best iOS-Only Paid Option
+              6. Pocket Marine — Best iOS-Only Paid Option
             </h3>
             <p style={{ margin: "0 0 12px 0" }}>
               <strong style={{ color: "var(--text-light)" }}>Platforms:</strong> iOS only &nbsp;|&nbsp;
@@ -287,17 +329,19 @@ export default function BestReefAppPost() {
             }}>
               <thead>
                 <tr style={{ background: "rgba(44,196,214,0.08)" }}>
-                  {["App", "Price", "iOS", "Android", "AI Analysis", "Equipment Control", "Reef Score", "Community"].map(h => (
+                  {["App", "Price", "Parameters", "ICP import", "AI on your tank", "Voice logging", "Equipment control"].map(h => (
                     <th key={h} style={{ padding: "12px 16px", textAlign: "left", fontWeight: "900", color: "var(--text-light)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {[
-                  ["NextUpReef", "Free + Pro", "✅", "✅", "✅", "✅", "✅", "✅"],
-                  ["ReefBay", "Free", "✅", "✅", "❌", "❌", "❌", "✅"],
-                  ["Aquarimate", "~$10", "✅", "✅", "❌", "❌", "❌", "❌"],
-                  ["Pocket Marine", "Paid", "✅", "❌", "❌", "❌", "❌", "❌"],
+                  ["NextUpReef", "Free + Pro", "50+ (10 free)", "✅ Triton, explained for your tank", "✅ Advisor, chat, photo logging", "✅ Goby", "✅ Apex, HYDROS, GHL, ReefBeat, Jebao, Shelly"],
+                  ["Reef Trak", "Free + one-time", "55+", "✅ Several labs", "Data export", "❌", "Reads Trident, HYDROS"],
+                  ["ReefDiary", "Free + Pro", "30+", "✅ PDF upload", "✅ Chat", "❌", "❌"],
+                  ["ReefBay", "Free", "Core", "❌", "❌", "❌", "❌"],
+                  ["Aquarimate", "~$10", "Core", "❌", "❌", "❌", "❌"],
+                  ["Pocket Marine", "Paid", "Core + traces", "❌", "❌", "❌", "❌"],
                 ].map((row, i) => (
                   <tr key={i} style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                     {row.map((cell, j) => (
@@ -313,7 +357,7 @@ export default function BestReefAppPost() {
             </table>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "-28px", marginBottom: "40px" }}>
-            Based on each app&apos;s own store listing, checked in November 2026. Features change, so check the current listing before you choose. New to apps for a saltwater tank? Start with{" "}
+            Based on each app&apos;s own website and store listing, checked in December 2026. Features change, so check the current listing before you choose. New to apps for a saltwater tank? Start with{" "}
             <Link href="/blog/saltwater-aquarium-app" style={{ color: "var(--reef)", fontWeight: 700 }}>what a saltwater aquarium app should do</Link>{" "}
             and{" "}
             <Link href="/blog/reef-tank-log" style={{ color: "var(--reef)", fontWeight: 700 }}>how to keep a reef tank log</Link>.
