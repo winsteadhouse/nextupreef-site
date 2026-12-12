@@ -27,7 +27,7 @@ const contactSchema = {
     url: "https://nextupreef.com",
     email: EMAIL,
     contactPoint: { "@type": "ContactPoint", email: EMAIL, contactType: "customer support", availableLanguage: "English" },
-    sameAs: ["https://www.facebook.com/profile.php?id=61576553765840", "https://www.instagram.com/nextupreefapp/"],
+    sameAs: ["https://www.facebook.com/profile.php?id=61576553765840", "https://www.instagram.com/nextupreefapp/", "https://www.youtube.com/channel/UC4yuLjZ5ZigP-W0CditnYnw"],
   },
 };
 
@@ -116,9 +116,10 @@ export default function ContactPage() {
           </ul>
           <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "16px 0 0" }}>
             Follow along on{" "}
-            <a href="https://www.facebook.com/profile.php?id=61576553765840" target="_blank" rel="noopener noreferrer" style={{ color: "var(--reef)", fontWeight: 700 }}>Facebook</a>{" "}
+            <a href="https://www.facebook.com/profile.php?id=61576553765840" target="_blank" rel="noopener noreferrer" style={{ color: "var(--reef)", fontWeight: 700 }}>Facebook</a>,{" "}
+            <a href="https://www.instagram.com/nextupreefapp/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--reef)", fontWeight: 700 }}>Instagram</a>{" "}
             and{" "}
-            <a href="https://www.instagram.com/nextupreefapp/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--reef)", fontWeight: 700 }}>Instagram</a>.
+            <a href="https://www.youtube.com/channel/UC4yuLjZ5ZigP-W0CditnYnw" target="_blank" rel="noopener noreferrer" style={{ color: "var(--reef)", fontWeight: 700 }}>YouTube</a>.
           </p>
         </div>
       </section>

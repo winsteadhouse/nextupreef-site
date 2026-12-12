@@ -46,6 +46,7 @@ const organizationSchema = {
   sameAs: [
     "https://www.facebook.com/profile.php?id=61576553765840",
     "https://www.instagram.com/nextupreefapp/",
+    "https://www.youtube.com/channel/UC4yuLjZ5ZigP-W0CditnYnw",
     "https://apps.apple.com/us/app/nextupreef/id6760728959",
     "https://play.google.com/store/apps/details?id=com.nextupreef.app",
   ],
