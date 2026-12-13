@@ -3,6 +3,9 @@ import { getActiveTank } from '@/lib/active-tank';
 import AnalyticsClient from './AnalyticsClient';
 import { fetchAllLogs, resolveTargets } from '@/lib/reef';
 
+// Always render fresh: these show live data, so never serve a cached copy.
+export const dynamic = 'force-dynamic';
+
 export default async function AnalyticsPage() {
   const supabase = await createClient();
   const { tanks, activeTankId } = await getActiveTank();

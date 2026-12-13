@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import AdminClient from './AdminClient';
 
+// Always render fresh: these show live data, so never serve a cached copy.
+export const dynamic = 'force-dynamic';
+
 const ADMIN_ID = '311089a8-5d8f-4e8d-a3d6-97d35bd89e60';
 
 export default async function AdminPage() {

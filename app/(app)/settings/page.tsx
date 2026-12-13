@@ -2,6 +2,9 @@ import { createClient } from '@/lib/supabase/server';
 import { evaluateWebAccess } from '@/lib/access';
 import SettingsClient from './SettingsClient';
 
+// Always render fresh: these show live data, so never serve a cached copy.
+export const dynamic = 'force-dynamic';
+
 export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

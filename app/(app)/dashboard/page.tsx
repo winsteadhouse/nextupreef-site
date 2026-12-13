@@ -3,6 +3,9 @@ import { getActiveTank } from '@/lib/active-tank';
 import { fetchAllLogs, resolveTargets, selectedParams } from '@/lib/reef';
 import DashboardClient, { type DashData } from './DashboardClient';
 
+// Always render fresh: these show live data, so never serve a cached copy.
+export const dynamic = 'force-dynamic';
+
 const within = (iso: unknown, mins: number) => (iso ? Date.now() - new Date(String(iso)).getTime() <= mins * 60000 : false);
 const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
 

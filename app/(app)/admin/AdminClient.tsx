@@ -2,6 +2,8 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+import Announcements from './Announcements';
 
 type Series = Record<string, number | string>;
 type UserRow = Record<string, unknown>;
@@ -53,7 +55,9 @@ const KIND: Record<string, { label: string; color: string; feature: string }> = 
   push_enabled: { label: '', color: AM, feature: 'Push notifications on' },
   new_tank_journey: { label: '', color: GD, feature: 'New Tank Guide active' },
   par_map: { label: '', color: '#FDE047', feature: 'PAR map' },
+  icp_upload: { label: 'Uploaded an ICP', color: CY, feature: 'ICP uploaded' },
   filter_media: { label: '', color: BL, feature: 'Filter media' },
+  customize_home: { label: '', color: BL, feature: 'Customize Home' },
   dose_log: { label: 'Logged a dose', color: AM, feature: 'Dose logging' },
   portal: { label: 'Opened the web portal', color: RO, feature: 'Web portal' },
   open: { label: 'Opened the app', color: '#566679', feature: 'App opens' },
@@ -191,10 +195,16 @@ function AIPage({ a, q }: { a: Record<string, unknown> | null; q: Record<string,
 }
 
 export default function AdminClient({ metrics, series, users, engagement, notifications, extra, aiQuality, aiOverview, integrations }: { integrations?: Record<string, unknown> | null; aiOverview?: Record<string, unknown> | null; metrics: Record<string, Record<string, unknown>> | null; series: Series[]; users: UserRow[]; engagement: Eng | null; notifications?: Record<string, unknown>[]; extra?: Record<string, unknown> | null; aiQuality?: Record<string, unknown> | null }) {
-  const [tab, setTab] = useState<'overview' | 'engagement' | 'users' | 'activity' | 'notifications' | 'ai'>('overview');
+  const [tab, setTab] = useState<'overview' | 'engagement' | 'users' | 'activity' | 'notifications' | 'ai' | 'announcement'>('overview');
   const [openUser, setOpenUser] = useState<string | null>(null);
-  useEffect(() => { try { const t = localStorage.getItem('admin.tab'); if (t === 'overview' || t === 'engagement' || t === 'users' || t === 'activity' || t === 'notifications' || t === 'ai') setTab(t); } catch { /* ignore */ } }, []);
-  const pick = (t: typeof tab) => { setTab(t); try { localStorage.setItem('admin.tab', t); } catch { /* ignore */ } };
+  useEffect(() => { try { const t = localStorage.getItem('admin.tab'); if (t === 'overview' || t === 'engagement' || t === 'users' || t === 'activity' || t === 'notifications' || t === 'ai' || t === 'announcement') setTab(t); } catch { /* ignore */ } }, []);
+  const router = useRouter();
+  useEffect(() => {
+    const onFocus = () => { if (document.visibilityState === 'visible') router.refresh(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => document.removeEventListener('visibilitychange', onFocus);
+  }, [router]);
+  const pick = (t: typeof tab) => { setTab(t); try { localStorage.setItem('admin.tab', t); } catch { /* ignore */ } router.refresh(); };
 
   return (
     <div className='dash admin'>
@@ -204,7 +214,7 @@ export default function AdminClient({ metrics, series, users, engagement, notifi
           <div className='dash-facts'><span>Usage, engagement and growth across all users. Visible only to you.</span></div>
         </div>
         <div className='seg' role='tablist'>
-          {(['overview', 'engagement', 'users', 'activity', 'notifications', 'ai'] as const).map((t) => <button key={t} role='tab' aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => pick(t)} style={{ textTransform: 'capitalize' }}>{t === 'ai' ? 'AI' : t}</button>)}
+          {(['overview', 'engagement', 'users', 'activity', 'notifications', 'ai', 'announcement'] as const).map((t) => <button key={t} role='tab' aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => pick(t)} style={{ textTransform: 'capitalize' }}>{t === 'ai' ? 'AI' : t}</button>)}
         </div>
       </div>
       {tab === 'overview' ? <Overview metrics={metrics} series={series} engagement={engagement} extra={extra} integrations={integrations} /> : null}
@@ -213,6 +223,7 @@ export default function AdminClient({ metrics, series, users, engagement, notifi
       {tab === 'users' ? <Users users={users} onOpen={setOpenUser} /> : null}
       {tab === 'activity' ? <ActivityFeed e={engagement} onOpen={setOpenUser} /> : null}
       {tab === 'notifications' ? <Notifications rows={(notifications ?? []) as unknown as NotifRow[]} /> : null}
+      {tab === 'announcement' ? <Announcements /> : null}
       {openUser ? <UserDrawer id={openUser} onClose={() => setOpenUser(null)} /> : null}
     </div>
   );
@@ -885,17 +896,19 @@ const PRO_KIND: Record<string, { text: string; color: string }> = {
 /* Rows come from private.pro_events: a trigger writes one whenever profiles.paid_until changes, and the
    revenuecat-webhook function writes the cancelled / uncancelled ones (those do not change paid_until). */
 function ProPurchases({ rows, onOpen }: { rows: ProRow[]; onOpen: (id: string) => void }) {
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState('new');
   const kinds = Array.from(new Set(rows.map((r) => r.kind)));
-  const shown = kind === 'all' ? rows : rows.filter((r) => r.kind === kind);
+  const isNew = (r: ProRow) => r.kind === 'purchased' || r.kind === 'resumed';
+  const shown = kind === 'all' ? rows : kind === 'new' ? rows.filter(isNew) : rows.filter((r) => r.kind === kind);
   const bought = rows.filter((r) => r.kind === 'purchased' || r.kind === 'resumed').length;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   return (
     <section className='dpanel'>
       <div className='dpanel-head'>
-        <h3>Pro purchases<small>last 30 days · {bought} bought · newest first</small></h3>
+        <h3>New Pro users<small>last 30 days · {bought} bought or came back · newest first</small></h3>
         <select className='sel' value={kind} onChange={(ev) => setKind(ev.target.value)} aria-label='Filter purchases'>
-          <option value='all'>Everything ({rows.length})</option>
+          <option value='new'>New Pro users ({bought})</option>
+          <option value='all'>All Pro changes ({rows.length})</option>
           {kinds.map((k) => <option key={k} value={k}>{cap(PRO_KIND[k]?.text ?? k)} ({rows.filter((r) => r.kind === k).length})</option>)}
         </select>
       </div>
@@ -909,7 +922,7 @@ function ProPurchases({ rows, onOpen }: { rows: ProRow[]; onOpen: (id: string) =
             </button>
           ))}
         </div>
-      ) : <div className='muted-block'>No purchases in the last 30 days.</div>}
+      ) : <div className='muted-block'>{kind === 'new' ? 'No new Pro users in the last 30 days.' : 'Nothing in the last 30 days.'}</div>}
     </section>
   );
 }
@@ -921,7 +934,6 @@ function ActivityFeed({ e, onOpen }: { e: Eng | null; onOpen: (id: string) => vo
   const shown = kind === 'all' ? feed : feed.filter((f) => f.kind === kind);
   return (
     <>
-    <ProPurchases rows={(e?.purchases ?? []) as ProRow[]} onOpen={onOpen} />
     <section className='dpanel'>
       <div className='dpanel-head'>
         <h3>Recent activity<small>last 7 days · newest first · you are excluded</small></h3>
@@ -942,6 +954,7 @@ function ActivityFeed({ e, onOpen }: { e: Eng | null; onOpen: (id: string) => vo
         </div>
       ) : <div className='muted-block'>No activity in the last 7 days.</div>}
     </section>
+    <ProPurchases rows={(e?.purchases ?? []) as ProRow[]} onOpen={onOpen} />
     </>
   );
 }
